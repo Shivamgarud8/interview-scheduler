@@ -14,16 +14,312 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      bookings: {
+        Row: {
+          booking_time: string
+          created_at: string
+          group_number: number | null
+          id: string
+          interview_id: string
+          is_walkin: boolean
+          panel: string | null
+          slot_id: string | null
+          status: Database["public"]["Enums"]["booking_status"]
+          student_email: string
+          student_name: string
+          student_phone: string
+        }
+        Insert: {
+          booking_time?: string
+          created_at?: string
+          group_number?: number | null
+          id?: string
+          interview_id: string
+          is_walkin?: boolean
+          panel?: string | null
+          slot_id?: string | null
+          status?: Database["public"]["Enums"]["booking_status"]
+          student_email: string
+          student_name: string
+          student_phone: string
+        }
+        Update: {
+          booking_time?: string
+          created_at?: string
+          group_number?: number | null
+          id?: string
+          interview_id?: string
+          is_walkin?: boolean
+          panel?: string | null
+          slot_id?: string | null
+          status?: Database["public"]["Enums"]["booking_status"]
+          student_email?: string
+          student_name?: string
+          student_phone?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bookings_interview_id_fkey"
+            columns: ["interview_id"]
+            isOneToOne: false
+            referencedRelation: "interviews"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bookings_slot_id_fkey"
+            columns: ["slot_id"]
+            isOneToOne: false
+            referencedRelation: "slots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      certifications: {
+        Row: {
+          booking_id: string
+          certificate_url: string | null
+          created_at: string
+          id: string
+          is_sent: boolean
+          sent_at: string | null
+        }
+        Insert: {
+          booking_id: string
+          certificate_url?: string | null
+          created_at?: string
+          id?: string
+          is_sent?: boolean
+          sent_at?: string | null
+        }
+        Update: {
+          booking_id?: string
+          certificate_url?: string | null
+          created_at?: string
+          id?: string
+          is_sent?: boolean
+          sent_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "certifications_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: true
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      evaluations: {
+        Row: {
+          attitude_behavior: number
+          award: Database["public"]["Enums"]["award_type"]
+          booking_id: string
+          communication_skills: number
+          confidence_body_language: number
+          evaluated_at: string
+          evaluated_by: string | null
+          id: string
+          problem_solving: number
+          technical_knowledge: number
+          total_score: number
+        }
+        Insert: {
+          attitude_behavior: number
+          award: Database["public"]["Enums"]["award_type"]
+          booking_id: string
+          communication_skills: number
+          confidence_body_language: number
+          evaluated_at?: string
+          evaluated_by?: string | null
+          id?: string
+          problem_solving: number
+          technical_knowledge: number
+          total_score?: number
+        }
+        Update: {
+          attitude_behavior?: number
+          award?: Database["public"]["Enums"]["award_type"]
+          booking_id?: string
+          communication_skills?: number
+          confidence_body_language?: number
+          evaluated_at?: string
+          evaluated_by?: string | null
+          id?: string
+          problem_solving?: number
+          technical_knowledge?: number
+          total_score?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "evaluations_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: true
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      interviews: {
+        Row: {
+          break_duration: number
+          created_at: string
+          created_by: string | null
+          end_time: string
+          id: string
+          interview_date: string
+          is_active: boolean
+          panels: number
+          slot_duration: number
+          start_time: string
+          title: string
+          total_slots: number
+          updated_at: string
+        }
+        Insert: {
+          break_duration?: number
+          created_at?: string
+          created_by?: string | null
+          end_time: string
+          id?: string
+          interview_date: string
+          is_active?: boolean
+          panels?: number
+          slot_duration?: number
+          start_time: string
+          title: string
+          total_slots?: number
+          updated_at?: string
+        }
+        Update: {
+          break_duration?: number
+          created_at?: string
+          created_by?: string | null
+          end_time?: string
+          id?: string
+          interview_date?: string
+          is_active?: boolean
+          panels?: number
+          slot_duration?: number
+          start_time?: string
+          title?: string
+          total_slots?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          email: string | null
+          full_name: string | null
+          id: string
+          phone: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          full_name?: string | null
+          id?: string
+          phone?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          full_name?: string | null
+          id?: string
+          phone?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      slots: {
+        Row: {
+          created_at: string
+          end_time: string
+          group_number: number
+          id: string
+          interview_id: string
+          is_booked: boolean
+          panel: string
+          start_time: string
+          time_slot: string
+        }
+        Insert: {
+          created_at?: string
+          end_time: string
+          group_number: number
+          id?: string
+          interview_id: string
+          is_booked?: boolean
+          panel: string
+          start_time: string
+          time_slot: string
+        }
+        Update: {
+          created_at?: string
+          end_time?: string
+          group_number?: number
+          id?: string
+          interview_id?: string
+          is_booked?: boolean
+          panel?: string
+          start_time?: string
+          time_slot?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "slots_interview_id_fkey"
+            columns: ["interview_id"]
+            isOneToOne: false
+            referencedRelation: "interviews"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      is_admin: { Args: never; Returns: boolean }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "user"
+      award_type: "excellent" | "very_good" | "good" | "average" | "poor"
+      booking_status: "pending" | "done"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +446,10 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "user"],
+      award_type: ["excellent", "very_good", "good", "average", "poor"],
+      booking_status: ["pending", "done"],
+    },
   },
 } as const
