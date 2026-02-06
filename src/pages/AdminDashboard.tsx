@@ -1,245 +1,411 @@
-import { useState } from 'react';
-import { Plus, Download, RefreshCw, Trash2, Calendar, Clock, Users, AlertTriangle } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { 
+  Plus, Download, RefreshCw, Trash2, Calendar, Clock, Users, 
+  AlertTriangle, LogOut, Check, Award, Briefcase
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import Header from '@/components/Header';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import Footer from '@/components/Footer';
 import StatCard from '@/components/StatCard';
-import { mockInterview, generateMockSlots, mockBookings } from '@/lib/mock-data';
-import { InterviewFormData } from '@/types/interview';
+import { useAuth } from '@/hooks/useAuth';
+import { useInterviews, useSlots, useBookings } from '@/hooks/useInterviews';
+import { updateBookingStatus, saveEvaluation, exportToExcel } from '@/lib/booking-actions';
 import { toast } from '@/hooks/use-toast';
+import type { InterviewFormData, BookingWithEvaluation, EvaluationFormData, AwardType } from '@/types/database';
+import { AWARD_LABELS, SKILL_LABELS } from '@/types/database';
 
 const AdminDashboard = () => {
+  const navigate = useNavigate();
+  const { user, isAdmin, isLoading: authLoading, signOut } = useAuth();
+  const { activeInterview, isLoading: interviewLoading, createInterview, resetAll, refetch: refetchInterviews } = useInterviews();
+  const { slots, refetch: refetchSlots } = useSlots(activeInterview?.id || null);
+  const { bookings, refetch: refetchBookings } = useBookings(activeInterview?.id || null);
+
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
+  const [isEvaluationOpen, setIsEvaluationOpen] = useState(false);
+  const [selectedBooking, setSelectedBooking] = useState<BookingWithEvaluation | null>(null);
+  const [resetCountdown, setResetCountdown] = useState(10);
+  const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
+  
   const [formData, setFormData] = useState<InterviewFormData>({
     title: '',
-    interviewDate: '',
-    startTime: '09:00',
-    endTime: '17:00',
-    slotDuration: 30,
+    interview_date: '',
+    start_time: '09:00',
+    end_time: '17:00',
+    slot_duration: 20,
+    break_duration: 5,
     panels: 4,
-    breakDuration: 5,
   });
 
-  const slots = generateMockSlots();
-  const totalBookings = slots.reduce((acc, slot) => acc + slot.bookedSeats, 0);
-  const totalAvailable = slots.reduce((acc, slot) => acc + slot.availableSeats, 0);
-  const walkinCount = mockBookings.filter(b => b.isWalkin).length;
+  const [evaluationData, setEvaluationData] = useState<EvaluationFormData>({
+    award: 'good',
+    communication_skills: 3,
+    technical_knowledge: 3,
+    problem_solving: 3,
+    attitude_behavior: 3,
+    confidence_body_language: 3,
+  });
+
+  // Redirect if not admin
+  useEffect(() => {
+    if (!authLoading && (!user || !isAdmin)) {
+      navigate('/auth?returnTo=/admin');
+    }
+  }, [user, isAdmin, authLoading, navigate]);
+
+  // Auto-refresh every 5 seconds
+  useEffect(() => {
+    const interval = setInterval(() => {
+      refetchSlots();
+      refetchBookings();
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [refetchSlots, refetchBookings]);
+
+  // Reset countdown timer
+  useEffect(() => {
+    if (isResetDialogOpen) {
+      setResetCountdown(10);
+      const timer = setInterval(() => {
+        setResetCountdown((prev) => {
+          if (prev <= 1) {
+            clearInterval(timer);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+      return () => clearInterval(timer);
+    }
+  }, [isResetDialogOpen]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value, type } = e.target;
     setFormData(prev => ({
       ...prev,
-      [name]: type === 'number' ? parseInt(value) : value,
+      [name]: type === 'number' ? parseInt(value) || 0 : value,
     }));
   };
 
   const handleCreateInterview = async () => {
+    if (!formData.title || !formData.interview_date) {
+      toast({
+        title: 'Missing Fields',
+        description: 'Please fill in all required fields.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    
     setIsCreating(true);
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    toast({
-      title: 'Interview Created! 🎉',
-      description: `${formData.title} has been scheduled successfully.`,
-    });
-    
+    const result = await createInterview(formData);
     setIsCreating(false);
+    
+    if (result) {
+      setIsCreateDialogOpen(false);
+      setFormData({
+        title: '',
+        interview_date: '',
+        start_time: '09:00',
+        end_time: '17:00',
+        slot_duration: 20,
+        break_duration: 5,
+        panels: 4,
+      });
+    }
+  };
+
+  const handleStatusToggle = async (booking: BookingWithEvaluation) => {
+    const newStatus = booking.status === 'pending' ? 'done' : 'pending';
+    
+    if (newStatus === 'done') {
+      // Open evaluation modal
+      setSelectedBooking(booking);
+      if (booking.evaluation) {
+        setEvaluationData({
+          award: booking.evaluation.award,
+          communication_skills: booking.evaluation.communication_skills,
+          technical_knowledge: booking.evaluation.technical_knowledge,
+          problem_solving: booking.evaluation.problem_solving,
+          attitude_behavior: booking.evaluation.attitude_behavior,
+          confidence_body_language: booking.evaluation.confidence_body_language,
+        });
+      } else {
+        setEvaluationData({
+          award: 'good',
+          communication_skills: 3,
+          technical_knowledge: 3,
+          problem_solving: 3,
+          attitude_behavior: 3,
+          confidence_body_language: 3,
+        });
+      }
+      setIsEvaluationOpen(true);
+    } else {
+      await updateBookingStatus(booking.id, newStatus);
+      refetchBookings();
+    }
+  };
+
+  const handleSaveEvaluation = async () => {
+    if (!selectedBooking) return;
+    
+    const success = await saveEvaluation(selectedBooking.id, evaluationData);
+    if (success) {
+      await updateBookingStatus(selectedBooking.id, 'done');
+      setIsEvaluationOpen(false);
+      setSelectedBooking(null);
+      refetchBookings();
+    }
   };
 
   const handleExport = () => {
-    toast({
-      title: 'Export Started',
-      description: 'Your data is being prepared for download.',
-    });
+    if (activeInterview) {
+      exportToExcel(activeInterview.id);
+    }
   };
 
-  const handleReset = () => {
-    toast({
-      title: 'System Reset',
-      description: 'All data has been cleared.',
-      variant: 'destructive',
-    });
+  const handleReset = async () => {
+    const success = await resetAll();
+    if (success) {
+      setIsResetDialogOpen(false);
+    }
   };
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate('/');
+  };
+
+  const totalScore = 
+    evaluationData.communication_skills +
+    evaluationData.technical_knowledge +
+    evaluationData.problem_solving +
+    evaluationData.attitude_behavior +
+    evaluationData.confidence_body_language;
+
+  const totalBookings = bookings.length;
+  const doneBookings = bookings.filter(b => b.status === 'done').length;
+  const pendingBookings = totalBookings - doneBookings;
+  const walkinCount = bookings.filter(b => b.is_walkin).length;
+
+  if (authLoading || interviewLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
-      
-      <main className="container py-8">
-        {/* Header Section */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">Admin Dashboard</h1>
-            <p className="text-muted-foreground mt-1">Manage interviews, monitor bookings, and export data</p>
+    <div className="min-h-screen flex flex-col bg-gradient-to-br from-background via-background to-primary/5">
+      {/* Header */}
+      <header className="border-b border-border bg-background/80 backdrop-blur-sm sticky top-0 z-10">
+        <div className="container py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-primary/10">
+                <Briefcase className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <h1 className="text-xl font-bold">FCT Admin Dashboard</h1>
+                <p className="text-sm text-muted-foreground">Interview Management System</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-muted-foreground hidden sm:block">{user?.email}</span>
+              <Button variant="outline" size="sm" onClick={handleSignOut}>
+                <LogOut className="h-4 w-4" />
+                <span className="hidden sm:inline ml-2">Sign Out</span>
+              </Button>
+            </div>
           </div>
-          
-          <div className="flex flex-wrap gap-3">
-            <Dialog>
-              <DialogTrigger asChild>
-                <Button size="lg" variant="hero">
-                  <Plus className="h-4 w-4" />
-                  Create Interview
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-lg">
-                <DialogHeader>
-                  <DialogTitle>Create New Interview</DialogTitle>
-                  <DialogDescription>
-                    Set up a new interview session with time slots and panels.
-                  </DialogDescription>
-                </DialogHeader>
-                
-                <div className="space-y-4 py-4">
+        </div>
+      </header>
+
+      <main className="flex-1 container py-8">
+        {/* Actions Bar */}
+        <div className="flex flex-wrap items-center gap-3 mb-8">
+          <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+            <DialogTrigger asChild>
+              <Button variant="hero" size="lg">
+                <Plus className="h-4 w-4" />
+                Create Interview
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-lg">
+              <DialogHeader>
+                <DialogTitle>Create New Interview</DialogTitle>
+                <DialogDescription>
+                  Configure the interview settings. Slots will be auto-generated.
+                </DialogDescription>
+              </DialogHeader>
+              
+              <div className="space-y-4 py-4">
+                <div className="space-y-2">
+                  <Label htmlFor="title">Interview Title</Label>
+                  <Input
+                    id="title"
+                    name="title"
+                    placeholder="e.g., Campus Recruitment 2024"
+                    value={formData.title}
+                    onChange={handleInputChange}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="interview_date">Date</Label>
+                  <Input
+                    id="interview_date"
+                    name="interview_date"
+                    type="date"
+                    value={formData.interview_date}
+                    onChange={handleInputChange}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="title">Interview Title</Label>
+                    <Label htmlFor="start_time">Start Time</Label>
                     <Input
-                      id="title"
-                      name="title"
-                      placeholder="e.g., Campus Recruitment 2024"
-                      value={formData.title}
+                      id="start_time"
+                      name="start_time"
+                      type="time"
+                      value={formData.start_time}
                       onChange={handleInputChange}
                     />
                   </div>
-
                   <div className="space-y-2">
-                    <Label htmlFor="interviewDate">Date</Label>
+                    <Label htmlFor="end_time">End Time</Label>
                     <Input
-                      id="interviewDate"
-                      name="interviewDate"
-                      type="date"
-                      value={formData.interviewDate}
+                      id="end_time"
+                      name="end_time"
+                      type="time"
+                      value={formData.end_time}
                       onChange={handleInputChange}
                     />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="startTime">Start Time</Label>
-                      <Input
-                        id="startTime"
-                        name="startTime"
-                        type="time"
-                        value={formData.startTime}
-                        onChange={handleInputChange}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="endTime">End Time</Label>
-                      <Input
-                        id="endTime"
-                        name="endTime"
-                        type="time"
-                        value={formData.endTime}
-                        onChange={handleInputChange}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="slotDuration">Slot (min)</Label>
-                      <Input
-                        id="slotDuration"
-                        name="slotDuration"
-                        type="number"
-                        min={10}
-                        max={120}
-                        value={formData.slotDuration}
-                        onChange={handleInputChange}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="panels">Panels</Label>
-                      <Input
-                        id="panels"
-                        name="panels"
-                        type="number"
-                        min={1}
-                        max={10}
-                        value={formData.panels}
-                        onChange={handleInputChange}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="breakDuration">Break (min)</Label>
-                      <Input
-                        id="breakDuration"
-                        name="breakDuration"
-                        type="number"
-                        min={0}
-                        max={30}
-                        value={formData.breakDuration}
-                        onChange={handleInputChange}
-                      />
-                    </div>
                   </div>
                 </div>
 
-                <Button 
-                  className="w-full" 
-                  onClick={handleCreateInterview}
-                  disabled={isCreating || !formData.title || !formData.interviewDate}
+                <div className="grid grid-cols-3 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="slot_duration">Slot (min)</Label>
+                    <Input
+                      id="slot_duration"
+                      name="slot_duration"
+                      type="number"
+                      min={10}
+                      max={120}
+                      value={formData.slot_duration}
+                      onChange={handleInputChange}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="panels">Panels</Label>
+                    <Input
+                      id="panels"
+                      name="panels"
+                      type="number"
+                      min={1}
+                      max={8}
+                      value={formData.panels}
+                      onChange={handleInputChange}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="break_duration">Break (min)</Label>
+                    <Input
+                      id="break_duration"
+                      name="break_duration"
+                      type="number"
+                      min={0}
+                      max={30}
+                      value={formData.break_duration}
+                      onChange={handleInputChange}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <Button 
+                className="w-full" 
+                onClick={handleCreateInterview}
+                disabled={isCreating || !formData.title || !formData.interview_date}
+              >
+                {isCreating ? 'Creating...' : 'Create Interview'}
+              </Button>
+            </DialogContent>
+          </Dialog>
+
+          <Button variant="outline" onClick={handleExport} disabled={!activeInterview}>
+            <Download className="h-4 w-4" />
+            Export Data
+          </Button>
+
+          <Button variant="outline" onClick={() => { refetchSlots(); refetchBookings(); refetchInterviews(); }}>
+            <RefreshCw className="h-4 w-4" />
+            Refresh
+          </Button>
+
+          <AlertDialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
+            <AlertDialogTrigger asChild>
+              <Button variant="destructive">
+                <Trash2 className="h-4 w-4" />
+                Reset
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle className="flex items-center gap-2">
+                  <AlertTriangle className="h-5 w-5 text-destructive" />
+                  Are you sure?
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  This will permanently delete all interviews, slots, and bookings. This action cannot be undone.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction 
+                  onClick={handleReset} 
+                  disabled={resetCountdown > 0}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 >
-                  {isCreating ? 'Creating...' : 'Create Interview'}
-                </Button>
-              </DialogContent>
-            </Dialog>
-
-            <Button variant="outline" onClick={handleExport}>
-              <Download className="h-4 w-4" />
-              Export Data
-            </Button>
-
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="destructive">
-                  <Trash2 className="h-4 w-4" />
-                  Reset
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle className="flex items-center gap-2">
-                    <AlertTriangle className="h-5 w-5 text-destructive" />
-                    Are you sure?
-                  </AlertDialogTitle>
-                  <AlertDialogDescription>
-                    This will permanently delete all interviews, slots, and bookings. This action cannot be undone.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={handleReset} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                    Yes, Reset Everything
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          </div>
+                  {resetCountdown > 0 ? `Wait ${resetCountdown}s...` : 'Yes, Reset Everything'}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
 
         {/* Stats Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           <StatCard
-            title="Total Interviews"
-            value={1}
-            icon={Calendar}
+            title="Total Candidates"
+            value={totalBookings}
+            icon={Users}
             variant="primary"
           />
           <StatCard
-            title="Total Bookings"
-            value={totalBookings}
-            subtitle="Across all slots"
-            icon={Users}
-            variant="success"
-          />
-          <StatCard
-            title="Available Seats"
-            value={totalAvailable}
+            title="Pending"
+            value={pendingBookings}
             icon={Clock}
             variant="warning"
+          />
+          <StatCard
+            title="Done"
+            value={doneBookings}
+            icon={Check}
+            variant="success"
           />
           <StatCard
             title="Walk-ins"
@@ -248,102 +414,198 @@ const AdminDashboard = () => {
           />
         </div>
 
-        {/* Active Interview Details */}
-        <div className="glass-card p-6 mb-8">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-xl font-semibold">Current Interview</h2>
-            <Button variant="outline" size="sm">
-              <RefreshCw className="h-4 w-4" />
-              Refresh
+        {/* Active Interview Info */}
+        {activeInterview && (
+          <Card className="glass-card mb-8">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-lg">{activeInterview.title}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                <div>
+                  <span className="text-muted-foreground">Date:</span>{' '}
+                  <span className="font-medium">{new Date(activeInterview.interview_date).toLocaleDateString()}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Time:</span>{' '}
+                  <span className="font-medium">{activeInterview.start_time} - {activeInterview.end_time}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Panels:</span>{' '}
+                  <span className="font-medium">{activeInterview.panels}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Slot Duration:</span>{' '}
+                  <span className="font-medium">{activeInterview.slot_duration} min</span>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Certification Status */}
+        <Card className="glass-card mb-8 border-success/20 bg-success/5">
+          <CardContent className="p-4 flex items-center gap-3">
+            <Check className="h-5 w-5 text-success" />
+            <div>
+              <p className="font-medium">Certification system is active</p>
+              <p className="text-sm text-muted-foreground">Certificates will be sent automatically at 8:00 PM daily</p>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Live Monitoring Table */}
+        <Card className="glass-card">
+          <CardHeader className="border-b border-border">
+            <CardTitle className="text-lg">Live Monitoring</CardTitle>
+          </CardHeader>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-12">#</TableHead>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Mobile</TableHead>
+                  <TableHead>Slot</TableHead>
+                  <TableHead>Time</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Award</TableHead>
+                  <TableHead>Score</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {bookings.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                      No bookings yet
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  bookings.map((booking, index) => (
+                    <TableRow key={booking.id}>
+                      <TableCell className="font-medium">{index + 1}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          {booking.student_name}
+                          {booking.is_walkin && (
+                            <Badge variant="outline" className="text-xs">Walk-in</Badge>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>{booking.student_phone}</TableCell>
+                      <TableCell>{booking.group_number}{booking.panel}</TableCell>
+                      <TableCell>{booking.slot?.time_slot || '-'}</TableCell>
+                      <TableCell>
+                        <Button
+                          size="sm"
+                          variant={booking.status === 'done' ? 'default' : 'outline'}
+                          onClick={() => handleStatusToggle(booking)}
+                          className="gap-1"
+                        >
+                          {booking.status === 'done' ? (
+                            <>
+                              <Check className="h-3 w-3" />
+                              Done
+                            </>
+                          ) : (
+                            'Pending'
+                          )}
+                        </Button>
+                      </TableCell>
+                      <TableCell>
+                        {booking.evaluation ? (
+                          <Badge variant="secondary">{AWARD_LABELS[booking.evaluation.award]}</Badge>
+                        ) : (
+                          '-'
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {booking.evaluation ? (
+                          <span className="font-medium">{booking.evaluation.total_score}/25</span>
+                        ) : (
+                          '-'
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </Card>
+      </main>
+
+      <Footer />
+
+      {/* Evaluation Modal */}
+      <Dialog open={isEvaluationOpen} onOpenChange={setIsEvaluationOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Award className="h-5 w-5 text-primary" />
+              Evaluate Candidate
+            </DialogTitle>
+            <DialogDescription>
+              {selectedBooking && `Evaluating: ${selectedBooking.student_name}`}
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-6 py-4">
+            <div className="space-y-2">
+              <Label>Award</Label>
+              <Select
+                value={evaluationData.award}
+                onValueChange={(value: AwardType) => setEvaluationData(prev => ({ ...prev, award: value }))}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(AWARD_LABELS).map(([key, label]) => (
+                    <SelectItem key={key} value={key}>{label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-4">
+              <Label>Skills Evaluation (0-5)</Label>
+              {SKILL_LABELS.map(({ key, label }) => (
+                <div key={key} className="flex items-center justify-between gap-4">
+                  <span className="text-sm flex-1">{label}</span>
+                  <div className="flex gap-1">
+                    {[0, 1, 2, 3, 4, 5].map((score) => (
+                      <Button
+                        key={score}
+                        size="sm"
+                        variant={evaluationData[key as keyof EvaluationFormData] === score ? 'default' : 'outline'}
+                        className="w-8 h-8 p-0"
+                        onClick={() => setEvaluationData(prev => ({ ...prev, [key]: score }))}
+                      >
+                        {score}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="p-4 rounded-lg bg-primary/10 text-center">
+              <p className="text-sm text-muted-foreground">Total Score</p>
+              <p className="text-3xl font-bold text-primary">{totalScore}/25</p>
+            </div>
+          </div>
+
+          <div className="flex gap-3">
+            <Button variant="outline" onClick={() => setIsEvaluationOpen(false)} className="flex-1">
+              Cancel
+            </Button>
+            <Button onClick={handleSaveEvaluation} className="flex-1">
+              💾 Save Evaluation
             </Button>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <div className="space-y-1">
-              <p className="text-sm text-muted-foreground">Title</p>
-              <p className="font-semibold">{mockInterview.title}</p>
-            </div>
-            <div className="space-y-1">
-              <p className="text-sm text-muted-foreground">Date</p>
-              <p className="font-semibold">{new Date(mockInterview.interviewDate).toLocaleDateString()}</p>
-            </div>
-            <div className="space-y-1">
-              <p className="text-sm text-muted-foreground">Time</p>
-              <p className="font-semibold">{mockInterview.startTime} - {mockInterview.endTime}</p>
-            </div>
-            <div className="space-y-1">
-              <p className="text-sm text-muted-foreground">Configuration</p>
-              <p className="font-semibold">{mockInterview.slotDuration}min slots • {mockInterview.panels} panels</p>
-            </div>
-          </div>
-
-          {/* Booking Progress */}
-          <div className="mt-6 pt-6 border-t border-border">
-            <div className="flex items-center justify-between text-sm mb-2">
-              <span className="text-muted-foreground">Overall Booking Progress</span>
-              <span className="font-medium">{totalBookings} / {totalBookings + totalAvailable} seats booked</span>
-            </div>
-            <div className="h-3 bg-muted rounded-full overflow-hidden">
-              <div 
-                className="h-full bg-gradient-to-r from-primary to-success rounded-full transition-all duration-500"
-                style={{ width: `${(totalBookings / (totalBookings + totalAvailable)) * 100}%` }}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Slot Overview Table */}
-        <div className="glass-card overflow-hidden">
-          <div className="p-6 border-b border-border">
-            <h2 className="text-xl font-semibold">Slot Overview</h2>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-muted/50">
-                <tr>
-                  <th className="text-left p-4 font-medium text-muted-foreground">Slot</th>
-                  <th className="text-left p-4 font-medium text-muted-foreground">Time</th>
-                  <th className="text-left p-4 font-medium text-muted-foreground">Panel A</th>
-                  <th className="text-left p-4 font-medium text-muted-foreground">Panel B</th>
-                  <th className="text-left p-4 font-medium text-muted-foreground">Panel C</th>
-                  <th className="text-left p-4 font-medium text-muted-foreground">Panel D</th>
-                  <th className="text-left p-4 font-medium text-muted-foreground">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {slots.slice(0, 8).map((slot) => (
-                  <tr key={slot.id} className="border-b border-border hover:bg-muted/30 transition-colors">
-                    <td className="p-4 font-medium">#{slot.groupNumber}</td>
-                    <td className="p-4 text-muted-foreground">{slot.timeSlot}</td>
-                    {slot.panels.map((panel) => (
-                      <td key={panel.panel} className="p-4">
-                        <span className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-medium ${
-                          panel.isBooked 
-                            ? 'bg-destructive/10 text-destructive' 
-                            : 'bg-success/10 text-success'
-                        }`}>
-                          {panel.isBooked ? 'Booked' : 'Open'}
-                        </span>
-                      </td>
-                    ))}
-                    <td className="p-4">
-                      <span className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-medium ${
-                        slot.availableSeats === 0
-                          ? 'bg-destructive/10 text-destructive'
-                          : slot.availableSeats <= 2
-                            ? 'bg-warning/10 text-warning'
-                            : 'bg-success/10 text-success'
-                      }`}>
-                        {slot.availableSeats}/{slot.totalSeats}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </main>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
