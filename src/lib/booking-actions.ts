@@ -1,6 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { BookingFormData, Slot, EvaluationFormData, Interview } from '@/types/database';
 import { toast } from '@/hooks/use-toast';
+import * as XLSX from 'xlsx';
 
 // Helper to send emails via edge function
 const sendEmail = async (
@@ -29,7 +30,6 @@ export const bookSlot = async (
   formData: BookingFormData,
   interview?: Interview | null
 ): Promise<boolean> => {
-  // First check if slot is still available
   const { data: currentSlot, error: checkError } = await supabase
     .from('slots')
     .select('is_booked')
@@ -37,24 +37,15 @@ export const bookSlot = async (
     .single() as { data: { is_booked: boolean } | null; error: any };
 
   if (checkError || !currentSlot) {
-    toast({
-      title: 'Error',
-      description: 'Failed to verify slot availability',
-      variant: 'destructive',
-    });
+    toast({ title: 'Error', description: 'Failed to verify slot availability', variant: 'destructive' });
     return false;
   }
 
   if (currentSlot.is_booked) {
-    toast({
-      title: 'Slot No Longer Available',
-      description: 'This slot was just booked by someone else. Please select another.',
-      variant: 'destructive',
-    });
+    toast({ title: 'Slot No Longer Available', description: 'This slot was just booked by someone else.', variant: 'destructive' });
     return false;
   }
 
-  // Create booking
   const { error: bookingError } = await supabase
     .from('bookings')
     .insert({
@@ -71,18 +62,14 @@ export const bookSlot = async (
 
   if (bookingError) {
     console.error('Booking error:', bookingError);
-    toast({
-      title: 'Booking Failed',
-      description: 'Unable to complete your booking. Please try again.',
-      variant: 'destructive',
-    });
+    toast({ title: 'Booking Failed', description: 'Unable to complete your booking.', variant: 'destructive' });
     return false;
   }
 
-  // Send confirmation email
+  // Send confirmation email (async, don't block)
   sendEmail(
     formData.student_email.trim().toLowerCase(),
-    'Interview Slot Booking Confirmed - FCT Interview System',
+    `Interview Slot Confirmation – ${interview?.title || 'Interview'}`,
     'booking_confirmation',
     {
       student_name: formData.student_name.trim(),
@@ -106,7 +93,6 @@ export const bookWalkin = async (
   formData: BookingFormData,
   interview?: Interview | null
 ): Promise<{ success: boolean; slot?: Slot }> => {
-  // Find the next available slot
   const { data: availableSlots, error: slotsError } = await supabase
     .from('slots')
     .select('*')
@@ -117,17 +103,12 @@ export const bookWalkin = async (
     .limit(1) as { data: Slot[] | null; error: any };
 
   if (slotsError || !availableSlots?.length) {
-    toast({
-      title: 'No Slots Available',
-      description: 'All interview slots are currently booked.',
-      variant: 'destructive',
-    });
+    toast({ title: 'No Slots Available', description: 'All interview slots are currently booked.', variant: 'destructive' });
     return { success: false };
   }
 
   const slot = availableSlots[0];
 
-  // Create walk-in booking
   const { error: bookingError } = await supabase
     .from('bookings')
     .insert({
@@ -144,18 +125,13 @@ export const bookWalkin = async (
 
   if (bookingError) {
     console.error('Walk-in booking error:', bookingError);
-    toast({
-      title: 'Registration Failed',
-      description: 'Unable to register walk-in. Please try again.',
-      variant: 'destructive',
-    });
+    toast({ title: 'Registration Failed', description: 'Unable to register walk-in.', variant: 'destructive' });
     return { success: false };
   }
 
-  // Send walk-in confirmation email
   sendEmail(
     formData.student_email.trim().toLowerCase(),
-    'Walk-In Registration Confirmed - FCT Interview System',
+    `Interview Slot Confirmation – ${interview?.title || 'Interview'}`,
     'walkin_confirmation',
     {
       student_name: formData.student_name.trim(),
@@ -185,14 +161,9 @@ export const updateBookingStatus = async (
 
   if (error) {
     console.error('Status update error:', error);
-    toast({
-      title: 'Error',
-      description: 'Failed to update status',
-      variant: 'destructive',
-    });
+    toast({ title: 'Error', description: 'Failed to update status', variant: 'destructive' });
     return false;
   }
-
   return true;
 };
 
@@ -200,7 +171,6 @@ export const saveEvaluation = async (
   bookingId: string,
   formData: EvaluationFormData
 ): Promise<boolean> => {
-  // Check if evaluation already exists
   const { data: existing } = await supabase
     .from('evaluations')
     .select('id')
@@ -208,7 +178,6 @@ export const saveEvaluation = async (
     .maybeSingle() as { data: { id: string } | null };
 
   if (existing) {
-    // Update existing evaluation
     const { error } = await supabase
       .from('evaluations')
       .update({
@@ -222,16 +191,10 @@ export const saveEvaluation = async (
       .eq('id', existing.id);
 
     if (error) {
-      console.error('Evaluation update error:', error);
-      toast({
-        title: 'Error',
-        description: 'Failed to update evaluation',
-        variant: 'destructive',
-      });
+      toast({ title: 'Error', description: 'Failed to update evaluation', variant: 'destructive' });
       return false;
     }
   } else {
-    // Create new evaluation
     const { error } = await supabase
       .from('evaluations')
       .insert({
@@ -245,21 +208,12 @@ export const saveEvaluation = async (
       } as any);
 
     if (error) {
-      console.error('Evaluation insert error:', error);
-      toast({
-        title: 'Error',
-        description: 'Failed to save evaluation',
-        variant: 'destructive',
-      });
+      toast({ title: 'Error', description: 'Failed to save evaluation', variant: 'destructive' });
       return false;
     }
   }
 
-  toast({
-    title: 'Evaluation Saved',
-    description: 'The evaluation has been recorded successfully.',
-  });
-
+  toast({ title: 'Evaluation Saved', description: 'The evaluation has been recorded.' });
   return true;
 };
 
@@ -281,62 +235,74 @@ export const exportToExcel = async (interviewId: string): Promise<void> => {
     .order('group_number', { ascending: true }) as { data: any[] | null };
 
   if (!bookings?.length) {
-    toast({
-      title: 'No Data',
-      description: 'There are no bookings to export.',
-      variant: 'destructive',
-    });
+    toast({ title: 'No Data', description: 'There are no bookings to export.', variant: 'destructive' });
     return;
   }
 
-  // Create CSV content
-  const headers = [
-    'Interview Title',
-    'Date',
-    'Slot',
-    'Student Name',
-    'Email',
-    'Mobile',
-    'Award',
-    'Total Score',
-    'Status',
-    'Certified',
+  const wb = XLSX.utils.book_new();
+
+  // Header info rows
+  const headerData: any[][] = [
+    [`Interview Title: ${interview?.title || ''}`],
+    [`Date: ${interview?.interview_date || ''}`],
+    [`Time: ${interview?.start_time || ''} – ${interview?.end_time || ''}`],
+    [`Total Students: ${bookings.length}`],
+    [`Panels: ${interview?.panels || ''}`],
+    [`Slot Duration: ${interview?.slot_duration || ''} Minutes`],
+    [], // blank row
+    ['#', 'Slot', 'Student Name', 'Email', 'Mobile', 'Award', 'Total Score', 'Status', 'Certified'],
   ];
 
-  const rows = bookings.map((booking) => {
+  // Data rows
+  bookings.forEach((booking, index) => {
     const evaluation = Array.isArray(booking.evaluation) ? booking.evaluation[0] : booking.evaluation;
     const certification = Array.isArray(booking.certification) ? booking.certification[0] : booking.certification;
-    
-    return [
-      interview?.title || '',
-      interview?.interview_date || '',
+
+    headerData.push([
+      index + 1,
       `${booking.group_number}${booking.panel}`,
       booking.student_name,
       booking.student_email,
       booking.student_phone,
-      evaluation?.award || '',
-      evaluation?.total_score || '',
-      booking.status,
+      evaluation?.award ? evaluation.award.charAt(0).toUpperCase() + evaluation.award.slice(1).replace('_', ' ') : '',
+      evaluation?.total_score ? `${evaluation.total_score} / 25` : '',
+      booking.status === 'done' ? 'Done' : 'Pending',
       certification?.is_sent ? 'Yes' : 'No',
-    ];
+    ]);
   });
 
-  const csvContent = [
-    headers.join(','),
-    ...rows.map((row) => row.map((cell) => `"${cell}"`).join(',')),
-  ].join('\n');
+  const ws = XLSX.utils.aoa_to_sheet(headerData);
 
-  // Download file
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = `interview_${interview?.title || 'export'}_${new Date().toISOString().split('T')[0]}.csv`;
-  link.click();
+  // Column widths
+  ws['!cols'] = [
+    { wch: 5 },   // #
+    { wch: 8 },   // Slot
+    { wch: 25 },  // Name
+    { wch: 30 },  // Email
+    { wch: 15 },  // Mobile
+    { wch: 15 },  // Award
+    { wch: 12 },  // Score
+    { wch: 10 },  // Status
+    { wch: 10 },  // Certified
+  ];
 
-  toast({
-    title: 'Export Complete',
-    description: 'The data has been downloaded as a CSV file.',
-  });
+  // Merge header title across columns
+  ws['!merges'] = [
+    { s: { r: 0, c: 0 }, e: { r: 0, c: 8 } },
+    { s: { r: 1, c: 0 }, e: { r: 1, c: 8 } },
+    { s: { r: 2, c: 0 }, e: { r: 2, c: 8 } },
+    { s: { r: 3, c: 0 }, e: { r: 3, c: 8 } },
+    { s: { r: 4, c: 0 }, e: { r: 4, c: 8 } },
+    { s: { r: 5, c: 0 }, e: { r: 5, c: 8 } },
+  ];
+
+  const titleSafe = (interview?.title || 'Report').replace(/[^a-zA-Z0-9 ]/g, '_');
+  XLSX.utils.book_append_sheet(wb, ws, titleSafe.substring(0, 31));
+
+  const fileName = `${titleSafe.replace(/ /g, '_')}_${interview?.interview_date || 'export'}_Report.xlsx`;
+  XLSX.writeFile(wb, fileName);
+
+  toast({ title: 'Export Complete', description: `Downloaded ${fileName}` });
 };
 
 export const sendCertificate = async (
@@ -348,7 +314,6 @@ export const sendCertificate = async (
   award: string,
   totalScore: number
 ): Promise<boolean> => {
-  // Send certificate email
   const emailSent = await sendEmail(
     studentEmail,
     'Interview Certificate - FCT Interview System',
@@ -363,15 +328,10 @@ export const sendCertificate = async (
   );
 
   if (!emailSent) {
-    toast({
-      title: 'Error',
-      description: 'Failed to send certificate email',
-      variant: 'destructive',
-    });
+    toast({ title: 'Error', description: 'Failed to send certificate email', variant: 'destructive' });
     return false;
   }
 
-  // Update certification record
   const { data: existing } = await supabase
     .from('certifications')
     .select('id')
@@ -386,17 +346,9 @@ export const sendCertificate = async (
   } else {
     await supabase
       .from('certifications')
-      .insert({
-        booking_id: bookingId,
-        is_sent: true,
-        sent_at: new Date().toISOString(),
-      } as any);
+      .insert({ booking_id: bookingId, is_sent: true, sent_at: new Date().toISOString() } as any);
   }
 
-  toast({
-    title: 'Certificate Sent! 📧',
-    description: `Certificate has been emailed to ${studentEmail}`,
-  });
-
+  toast({ title: 'Certificate Sent! 📧', description: `Certificate emailed to ${studentEmail}` });
   return true;
 };
