@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Plus, Download, RefreshCw, Trash2, Calendar, Clock, Users, 
-  AlertTriangle, LogOut, Check, Award, Briefcase
+  AlertTriangle, Check, Award, Briefcase
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,7 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import Footer from '@/components/Footer';
 import StatCard from '@/components/StatCard';
-import { useAuth } from '@/hooks/useAuth';
+
 import { useInterviews, useSlots, useBookings } from '@/hooks/useInterviews';
 import { updateBookingStatus, saveEvaluation, exportToExcel } from '@/lib/booking-actions';
 import { toast } from '@/hooks/use-toast';
@@ -24,7 +24,6 @@ import { AWARD_LABELS, SKILL_LABELS } from '@/types/database';
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
-  const { user, isAdmin, isLoading: authLoading, signOut } = useAuth();
   const { activeInterview, isLoading: interviewLoading, createInterview, resetAll, refetch: refetchInterviews } = useInterviews();
   const { slots, refetch: refetchSlots } = useSlots(activeInterview?.id || null);
   const { bookings, refetch: refetchBookings } = useBookings(activeInterview?.id || null);
@@ -54,13 +53,6 @@ const AdminDashboard = () => {
     attitude_behavior: 3,
     confidence_body_language: 3,
   });
-
-  // Redirect if not admin
-  useEffect(() => {
-    if (!authLoading && (!user || !isAdmin)) {
-      navigate('/auth?returnTo=/admin');
-    }
-  }, [user, isAdmin, authLoading, navigate]);
 
   // Auto-refresh every 5 seconds
   useEffect(() => {
@@ -181,10 +173,6 @@ const AdminDashboard = () => {
     }
   };
 
-  const handleSignOut = async () => {
-    await signOut();
-    navigate('/');
-  };
 
   const totalScore = 
     evaluationData.communication_skills +
@@ -198,7 +186,7 @@ const AdminDashboard = () => {
   const pendingBookings = totalBookings - doneBookings;
   const walkinCount = bookings.filter(b => b.is_walkin).length;
 
-  if (authLoading || interviewLoading) {
+  if (interviewLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
@@ -220,13 +208,6 @@ const AdminDashboard = () => {
                 <h1 className="text-xl font-bold">FCT Admin Dashboard</h1>
                 <p className="text-sm text-muted-foreground">Interview Management System</p>
               </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="text-sm text-muted-foreground hidden sm:block">{user?.email}</span>
-              <Button variant="outline" size="sm" onClick={handleSignOut}>
-                <LogOut className="h-4 w-4" />
-                <span className="hidden sm:inline ml-2">Sign Out</span>
-              </Button>
             </div>
           </div>
         </div>
