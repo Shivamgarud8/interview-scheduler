@@ -20,7 +20,8 @@ export const useInterviews = () => {
     }
 
     setInterviews(data || []);
-    const active = data?.find(i => i.is_active) || null;
+    // Set first active interview as default selection
+    const active = data?.find(i => i.is_active) || data?.[0] || null;
     setActiveInterview(active);
     setIsLoading(false);
   }, []);
@@ -30,16 +31,10 @@ export const useInterviews = () => {
   }, [fetchInterviews]);
 
   const createInterview = async (formData: InterviewFormData) => {
-    // First, deactivate all existing interviews
-    await supabase
-      .from('interviews')
-      .update({ is_active: false } as any)
-      .eq('is_active', true);
-
     // Generate slots based on configuration
     const slots = generateSlots(formData);
     
-    // Create interview
+    // Create interview (no longer deactivating others — multiple interviews supported)
     const { data: interview, error: interviewError } = await supabase
       .from('interviews')
       .insert({
@@ -86,12 +81,18 @@ export const useInterviews = () => {
     }
 
     await fetchInterviews();
+    // Set the newly created interview as active selection
+    setActiveInterview(interview);
     toast({
       title: 'Success! 🎉',
       description: `Interview "${formData.title}" created with ${slots.length} slots.`,
     });
 
     return interview;
+  };
+
+  const selectInterview = (interview: Interview) => {
+    setActiveInterview(interview);
   };
 
   const resetAll = async () => {
@@ -121,6 +122,7 @@ export const useInterviews = () => {
     activeInterview,
     isLoading,
     createInterview,
+    selectInterview,
     resetAll,
     refetch: fetchInterviews,
   };
@@ -156,10 +158,9 @@ export const useSlots = (interviewId: string | null) => {
   useEffect(() => {
     fetchSlots();
 
-    // Set up realtime subscription
     if (interviewId) {
       const channel = supabase
-        .channel('slots-changes')
+        .channel(`slots-changes-${interviewId}`)
         .on(
           'postgres_changes',
           {
@@ -209,7 +210,6 @@ export const useBookings = (interviewId: string | null) => {
       return;
     }
 
-    // Transform the data to handle the nested structure
     const transformedData = (data || []).map(booking => ({
       ...booking,
       evaluation: Array.isArray(booking.evaluation) ? booking.evaluation[0] : booking.evaluation,
@@ -224,10 +224,9 @@ export const useBookings = (interviewId: string | null) => {
   useEffect(() => {
     fetchBookings();
 
-    // Set up realtime subscription
     if (interviewId) {
       const channel = supabase
-        .channel('bookings-changes')
+        .channel(`bookings-changes-${interviewId}`)
         .on(
           'postgres_changes',
           {
@@ -249,12 +248,37 @@ export const useBookings = (interviewId: string | null) => {
   return { bookings, isLoading, refetch: fetchBookings };
 };
 
+// Fetch all active interviews (for student selection)
+export const useActiveInterviews = () => {
+  const [interviews, setInterviews] = useState<Interview[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const fetch = async () => {
+      const { data, error } = await supabase
+        .from('interviews')
+        .select('*')
+        .eq('is_active', true)
+        .order('interview_date', { ascending: true })
+        .order('start_time', { ascending: true }) as { data: Interview[] | null; error: any };
+
+      if (error) {
+        console.error('Error fetching active interviews:', error);
+      }
+      setInterviews(data || []);
+      setIsLoading(false);
+    };
+    fetch();
+  }, []);
+
+  return { interviews, isLoading };
+};
+
 // Helper function to generate slots
 function generateSlots(formData: InterviewFormData): Omit<Slot, 'id' | 'interview_id' | 'created_at'>[] {
   const slots: Omit<Slot, 'id' | 'interview_id' | 'created_at'>[] = [];
   const panels = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].slice(0, formData.panels);
   
-  // Parse times
   const [startHour, startMin] = formData.start_time.split(':').map(Number);
   const [endHour, endMin] = formData.end_time.split(':').map(Number);
   
