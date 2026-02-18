@@ -305,50 +305,60 @@ export const exportToExcel = async (interviewId: string): Promise<void> => {
   toast({ title: 'Export Complete', description: `Downloaded ${fileName}` });
 };
 
-export const sendCertificate = async (
+export const generateAndSendCertificate = async (
   bookingId: string,
-  studentEmail: string,
   studentName: string,
   interviewTitle: string,
   interviewDate: string,
   award: string,
-  totalScore: number
+  totalScore: number,
+  evaluation: {
+    communication_skills: number;
+    technical_knowledge: number;
+    problem_solving: number;
+    attitude_behavior: number;
+    confidence_body_language: number;
+  },
+  sendNow: boolean
 ): Promise<boolean> => {
-  const emailSent = await sendEmail(
-    studentEmail,
-    'Interview Certificate - FCT Interview System',
-    'certificate',
-    {
-      student_name: studentName,
-      interview_title: interviewTitle,
-      interview_date: interviewDate,
-      award,
-      total_score: totalScore,
-    }
-  );
+  try {
+    const response = await supabase.functions.invoke('generate-certificate', {
+      body: {
+        booking_id: bookingId,
+        student_name: studentName,
+        interview_title: interviewTitle,
+        interview_date: interviewDate,
+        award,
+        total_score: totalScore,
+        communication_skills: evaluation.communication_skills,
+        technical_knowledge: evaluation.technical_knowledge,
+        problem_solving: evaluation.problem_solving,
+        attitude_behavior: evaluation.attitude_behavior,
+        confidence_body_language: evaluation.confidence_body_language,
+        send_email: sendNow,
+      },
+    });
 
-  if (!emailSent) {
-    toast({ title: 'Error', description: 'Failed to send certificate email', variant: 'destructive' });
+    if (response.error) {
+      console.error('Certificate generation error:', response.error);
+      toast({ title: 'Error', description: 'Failed to generate certificate', variant: 'destructive' });
+      return false;
+    }
+
+    toast({
+      title: sendNow ? 'Certificate Sent! 📧' : 'Certificate Scheduled ⏰',
+      description: sendNow
+        ? `Certificate generated and emailed to the candidate.`
+        : `Certificate generated. Will be emailed at 7:00 PM.`,
+    });
+
+    return true;
+  } catch (err) {
+    console.error('Certificate error:', err);
+    toast({ title: 'Error', description: 'Certificate generation failed', variant: 'destructive' });
     return false;
   }
-
-  const { data: existing } = await supabase
-    .from('certifications')
-    .select('id')
-    .eq('booking_id', bookingId)
-    .maybeSingle() as { data: { id: string } | null };
-
-  if (existing) {
-    await supabase
-      .from('certifications')
-      .update({ is_sent: true, sent_at: new Date().toISOString() } as any)
-      .eq('id', existing.id);
-  } else {
-    await supabase
-      .from('certifications')
-      .insert({ booking_id: bookingId, is_sent: true, sent_at: new Date().toISOString() } as any);
-  }
-
-  toast({ title: 'Certificate Sent! 📧', description: `Certificate emailed to ${studentEmail}` });
-  return true;
 };
+
+// Keep legacy function for backward compat
+export const sendCertificate = generateAndSendCertificate;
