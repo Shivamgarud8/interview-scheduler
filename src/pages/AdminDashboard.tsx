@@ -2,22 +2,24 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Plus, Download, RefreshCw, Trash2, Calendar, Clock, Users, 
-  AlertTriangle, Check, Award, Briefcase, ChevronDown
+  AlertTriangle, Check, Award, Briefcase, Send, Timer
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import Footer from '@/components/Footer';
 import StatCard from '@/components/StatCard';
 
 import { useInterviews, useSlots, useBookings } from '@/hooks/useInterviews';
-import { updateBookingStatus, saveEvaluation, exportToExcel } from '@/lib/booking-actions';
+import { updateBookingStatus, saveEvaluation, exportToExcel, generateAndSendCertificate } from '@/lib/booking-actions';
 import { toast } from '@/hooks/use-toast';
 import type { InterviewFormData, BookingWithEvaluation, EvaluationFormData, AwardType } from '@/types/database';
 import { AWARD_LABELS, SKILL_LABELS } from '@/types/database';
@@ -34,6 +36,9 @@ const AdminDashboard = () => {
   const [selectedBooking, setSelectedBooking] = useState<BookingWithEvaluation | null>(null);
   const [resetCountdown, setResetCountdown] = useState(10);
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
+  const [certifyingBookings, setCertifyingBookings] = useState<Set<string>>(new Set());
+  const [certDeliveryMode, setCertDeliveryMode] = useState<Record<string, 'now' | 'schedule'>>({});
+  const [sendingCerts, setSendingCerts] = useState<Set<string>>(new Set());
   
   const [formData, setFormData] = useState<InterviewFormData>({
     title: '',
@@ -159,6 +164,59 @@ const AdminDashboard = () => {
     }
   };
 
+  const handleCertifyToggle = (bookingId: string, checked: boolean) => {
+    setCertifyingBookings(prev => {
+      const next = new Set(prev);
+      if (checked) {
+        next.add(bookingId);
+        setCertDeliveryMode(prev => ({ ...prev, [bookingId]: 'now' }));
+      } else {
+        next.delete(bookingId);
+      }
+      return next;
+    });
+  };
+
+  const handleSendCertificate = async (booking: BookingWithEvaluation) => {
+    if (!booking.evaluation || !activeInterview) return;
+    
+    const mode = certDeliveryMode[booking.id] || 'now';
+    const sendNow = mode === 'now';
+
+    setSendingCerts(prev => new Set(prev).add(booking.id));
+
+    await generateAndSendCertificate(
+      booking.id,
+      booking.student_name,
+      activeInterview.title,
+      activeInterview.interview_date,
+      booking.evaluation.award,
+      booking.evaluation.total_score,
+      {
+        communication_skills: booking.evaluation.communication_skills,
+        technical_knowledge: booking.evaluation.technical_knowledge,
+        problem_solving: booking.evaluation.problem_solving,
+        attitude_behavior: booking.evaluation.attitude_behavior,
+        confidence_body_language: booking.evaluation.confidence_body_language,
+      },
+      sendNow
+    );
+
+    setSendingCerts(prev => {
+      const next = new Set(prev);
+      next.delete(booking.id);
+      return next;
+    });
+    
+    setCertifyingBookings(prev => {
+      const next = new Set(prev);
+      next.delete(booking.id);
+      return next;
+    });
+
+    refetchBookings();
+  };
+
   const handleExport = () => {
     if (activeInterview) {
       exportToExcel(activeInterview.id);
@@ -183,6 +241,7 @@ const AdminDashboard = () => {
   const doneBookings = bookings.filter(b => b.status === 'done').length;
   const pendingBookings = totalBookings - doneBookings;
   const walkinCount = bookings.filter(b => b.is_walkin).length;
+  const certifiedCount = bookings.filter(b => b.certification?.is_sent).length;
 
   if (interviewLoading) {
     return (
@@ -352,11 +411,12 @@ const AdminDashboard = () => {
         )}
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
           <StatCard title="Total Candidates" value={totalBookings} icon={Users} variant="primary" />
           <StatCard title="Pending" value={pendingBookings} icon={Clock} variant="warning" />
           <StatCard title="Done" value={doneBookings} icon={Check} variant="success" />
           <StatCard title="Walk-ins" value={walkinCount} icon={Users} />
+          <StatCard title="Certified" value={certifiedCount} icon={Award} variant="success" />
         </div>
 
         {/* Active Interview Info */}
@@ -388,17 +448,6 @@ const AdminDashboard = () => {
           </Card>
         )}
 
-        {/* Certification Status */}
-        <Card className="glass-card mb-8 border-success/20 bg-success/5">
-          <CardContent className="p-4 flex items-center gap-3">
-            <Check className="h-5 w-5 text-success" />
-            <div>
-              <p className="font-medium">Certification system is active</p>
-              <p className="text-sm text-muted-foreground">Certificates will be sent automatically at 8:00 PM daily</p>
-            </div>
-          </CardContent>
-        </Card>
-
         {/* Live Monitoring Table */}
         <Card className="glass-card">
           <CardHeader className="border-b border-border">
@@ -418,63 +467,134 @@ const AdminDashboard = () => {
                   <TableHead>Status</TableHead>
                   <TableHead>Award</TableHead>
                   <TableHead>Score</TableHead>
+                  <TableHead className="text-center">Certified</TableHead>
+                  <TableHead>Certificate</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {bookings.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
                       {activeInterview ? 'No bookings yet for this interview' : 'Select or create an interview'}
                     </TableCell>
                   </TableRow>
                 ) : (
-                  bookings.map((booking, index) => (
-                    <TableRow key={booking.id}>
-                      <TableCell className="font-medium">{index + 1}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          {booking.student_name}
-                          {booking.is_walkin && (
-                            <Badge variant="outline" className="text-xs">Walk-in</Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>{booking.student_phone}</TableCell>
-                      <TableCell>{booking.group_number}{booking.panel}</TableCell>
-                      <TableCell>{booking.slot?.time_slot || '-'}</TableCell>
-                      <TableCell>
-                        <Button
-                          size="sm"
-                          variant={booking.status === 'done' ? 'default' : 'outline'}
-                          onClick={() => handleStatusToggle(booking)}
-                          className="gap-1"
-                        >
-                          {booking.status === 'done' ? (
-                            <>
-                              <Check className="h-3 w-3" />
-                              Done
-                            </>
+                  bookings.map((booking, index) => {
+                    const isCertified = booking.certification?.is_sent;
+                    const hasCertUrl = !!booking.certification?.certificate_url;
+                    const isChecked = certifyingBookings.has(booking.id);
+                    const isSending = sendingCerts.has(booking.id);
+                    const canCertify = booking.status === 'done' && booking.evaluation;
+                    const deliveryMode = certDeliveryMode[booking.id] || 'now';
+
+                    return (
+                      <TableRow key={booking.id}>
+                        <TableCell className="font-medium">{index + 1}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            {booking.student_name}
+                            {booking.is_walkin && (
+                              <Badge variant="outline" className="text-xs">Walk-in</Badge>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>{booking.student_phone}</TableCell>
+                        <TableCell>{booking.group_number}{booking.panel}</TableCell>
+                        <TableCell>{booking.slot?.time_slot || '-'}</TableCell>
+                        <TableCell>
+                          <Button
+                            size="sm"
+                            variant={booking.status === 'done' ? 'default' : 'outline'}
+                            onClick={() => handleStatusToggle(booking)}
+                            className="gap-1"
+                          >
+                            {booking.status === 'done' ? (
+                              <>
+                                <Check className="h-3 w-3" />
+                                Done
+                              </>
+                            ) : (
+                              'Pending'
+                            )}
+                          </Button>
+                        </TableCell>
+                        <TableCell>
+                          {booking.evaluation ? (
+                            <Badge variant="secondary">{AWARD_LABELS[booking.evaluation.award]}</Badge>
                           ) : (
-                            'Pending'
+                            '-'
                           )}
-                        </Button>
-                      </TableCell>
-                      <TableCell>
-                        {booking.evaluation ? (
-                          <Badge variant="secondary">{AWARD_LABELS[booking.evaluation.award]}</Badge>
-                        ) : (
-                          '-'
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {booking.evaluation ? (
-                          <span className="font-medium">{booking.evaluation.total_score}/25</span>
-                        ) : (
-                          '-'
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))
+                        </TableCell>
+                        <TableCell>
+                          {booking.evaluation ? (
+                            <span className="font-medium">{booking.evaluation.total_score}/25</span>
+                          ) : (
+                            '-'
+                          )}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          {isCertified ? (
+                            <Badge variant="default" className="bg-green-600 text-xs">✓ Sent</Badge>
+                          ) : hasCertUrl ? (
+                            <Badge variant="secondary" className="text-xs">⏰ Scheduled</Badge>
+                          ) : canCertify ? (
+                            <Checkbox
+                              checked={isChecked}
+                              onCheckedChange={(checked) => handleCertifyToggle(booking.id, !!checked)}
+                            />
+                          ) : (
+                            <span className="text-muted-foreground text-xs">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {isChecked && canCertify && (
+                            <div className="flex items-center gap-2">
+                              <RadioGroup
+                                value={deliveryMode}
+                                onValueChange={(val: string) => setCertDeliveryMode(prev => ({ ...prev, [booking.id]: val as 'now' | 'schedule' }))}
+                                className="flex gap-2"
+                              >
+                                <div className="flex items-center gap-1">
+                                  <RadioGroupItem value="now" id={`now-${booking.id}`} />
+                                  <Label htmlFor={`now-${booking.id}`} className="text-xs cursor-pointer">Now</Label>
+                                </div>
+                                <div className="flex items-center gap-1">
+                                  <RadioGroupItem value="schedule" id={`sched-${booking.id}`} />
+                                  <Label htmlFor={`sched-${booking.id}`} className="text-xs cursor-pointer">7 PM</Label>
+                                </div>
+                              </RadioGroup>
+                              <Button
+                                size="sm"
+                                variant="default"
+                                className="h-7 text-xs gap-1"
+                                disabled={isSending}
+                                onClick={() => handleSendCertificate(booking)}
+                              >
+                                {isSending ? (
+                                  <RefreshCw className="h-3 w-3 animate-spin" />
+                                ) : deliveryMode === 'now' ? (
+                                  <Send className="h-3 w-3" />
+                                ) : (
+                                  <Timer className="h-3 w-3" />
+                                )}
+                                {isSending ? '...' : deliveryMode === 'now' ? 'Send' : 'Schedule'}
+                              </Button>
+                            </div>
+                          )}
+                          {isCertified && hasCertUrl && (
+                            <a
+                              href={booking.certification?.certificate_url || '#'}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs text-primary underline"
+                            >
+                              View PDF
+                            </a>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
                 )}
               </TableBody>
             </Table>
