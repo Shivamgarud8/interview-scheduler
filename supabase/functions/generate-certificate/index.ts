@@ -32,132 +32,179 @@ async function generateCertificatePDF(data: CertificateRequest): Promise<Uint8Ar
   const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const timesRomanItalic = await pdfDoc.embedFont(StandardFonts.TimesRomanItalic);
 
-  // Border
-  page.drawRectangle({
-    x: 20, y: 20, width: width - 40, height: height - 40,
-    borderColor: rgb(0.2, 0.3, 0.6), borderWidth: 3,
-  });
-  page.drawRectangle({
-    x: 30, y: 30, width: width - 60, height: height - 60,
-    borderColor: rgb(0.6, 0.5, 0.2), borderWidth: 1,
-  });
+  const timesRoman = await pdfDoc.embedFont(StandardFonts.TimesRoman);
 
-  // Header: CERTIFICATE
-  const certText = "CERTIFICATE";
-  const certWidth = helveticaBold.widthOfTextAtSize(certText, 42);
-  page.drawText(certText, {
-    x: (width - certWidth) / 2, y: height - 100,
-    size: 42, font: helveticaBold, color: rgb(0.15, 0.22, 0.45),
-  });
+  // Colors
+  const navy = rgb(0.12, 0.15, 0.35);
+  const gold = rgb(0.78, 0.6, 0.1);
+  const darkGold = rgb(0.65, 0.5, 0.05);
+  const darkText = rgb(0.2, 0.2, 0.2);
+  const grayText = rgb(0.4, 0.4, 0.4);
 
-  // Subtitle: OF PARTICIPATION
-  const subText = "OF PARTICIPATION";
-  const subWidth = helvetica.widthOfTextAtSize(subText, 16);
-  page.drawText(subText, {
-    x: (width - subWidth) / 2, y: height - 125,
-    size: 16, font: helvetica, color: rgb(0.4, 0.4, 0.4),
-  });
+  // ─── Decorative corner triangles (navy + gold) ───
+  // Top-left navy triangle
+  page.drawRectangle({ x: 0, y: height - 80, width: 80, height: 80, color: navy });
+  // Bottom-right navy triangle  
+  page.drawRectangle({ x: width - 80, y: 0, width: 80, height: 80, color: navy });
+  // Top-left gold accent
+  page.drawRectangle({ x: 0, y: height - 90, width: 10, height: 90, color: gold });
+  page.drawRectangle({ x: 0, y: height - 10, width: 90, height: 10, color: gold });
+  // Bottom-right gold accent
+  page.drawRectangle({ x: width - 10, y: 0, width: 10, height: 90, color: gold });
+  page.drawRectangle({ x: width - 90, y: 0, width: 90, height: 10, color: gold });
 
-  // Line separator
+  // ─── Top border line ───
   page.drawLine({
-    start: { x: 200, y: height - 140 },
-    end: { x: width - 200, y: height - 140 },
-    thickness: 1, color: rgb(0.6, 0.5, 0.2),
+    start: { x: 60, y: height - 30 },
+    end: { x: width - 60, y: height - 30 },
+    thickness: 2, color: darkGold,
   });
 
-  // "This is to certify that"
-  const certifyText = "This is to certify that";
-  const certifyWidth = timesRomanItalic.widthOfTextAtSize(certifyText, 14);
-  page.drawText(certifyText, {
-    x: (width - certifyWidth) / 2, y: height - 175,
-    size: 14, font: timesRomanItalic, color: rgb(0.3, 0.3, 0.3),
+  // ─── Inner border ───
+  page.drawRectangle({
+    x: 40, y: 40, width: width - 80, height: height - 80,
+    borderColor: navy, borderWidth: 1.5,
   });
 
-  // Candidate Name (centered, large)
-  const nameWidth = helveticaBold.widthOfTextAtSize(data.student_name, 32);
+  // ─── CERTIFICATE header ───
+  const certText = "CERTIFICATE";
+  const certSize = 52;
+  const certW = helveticaBold.widthOfTextAtSize(certText, certSize);
+  page.drawText(certText, {
+    x: (width - certW) / 2, y: height - 120,
+    size: certSize, font: helveticaBold, color: navy,
+  });
+
+  // ─── Interview Title (subtitle) ───
+  const titleUpper = data.interview_title.toUpperCase();
+  // Split long titles into lines
+  const maxTitleWidth = width - 200;
+  let titleLines: string[] = [];
+  if (helveticaBold.widthOfTextAtSize(titleUpper, 18) > maxTitleWidth) {
+    const words = titleUpper.split(' ');
+    let line = '';
+    for (const word of words) {
+      const test = line ? `${line} ${word}` : word;
+      if (helveticaBold.widthOfTextAtSize(test, 18) > maxTitleWidth) {
+        titleLines.push(line);
+        line = word;
+      } else {
+        line = test;
+      }
+    }
+    if (line) titleLines.push(line);
+  } else {
+    titleLines = [titleUpper];
+  }
+
+  let titleY = height - 165;
+  for (const line of titleLines) {
+    const lw = helveticaBold.widthOfTextAtSize(line, 18);
+    page.drawText(line, {
+      x: (width - lw) / 2, y: titleY,
+      size: 18, font: helveticaBold, color: darkText,
+    });
+    titleY -= 24;
+  }
+
+  // ─── "THIS CERTIFICATE IS PRESENTED TO :" ───
+  const presentText = "THIS CERTIFICATE IS PRESENTED TO :";
+  const presentW = helvetica.widthOfTextAtSize(presentText, 12);
+  page.drawText(presentText, {
+    x: (width - presentW) / 2, y: titleY - 15,
+    size: 12, font: helvetica, color: gold,
+  });
+
+  // ─── Candidate Name (centered, large, bold) ───
+  const nameSize = 36;
+  const nameW = helveticaBold.widthOfTextAtSize(data.student_name, nameSize);
+  const nameY = titleY - 65;
   page.drawText(data.student_name, {
-    x: (width - nameWidth) / 2, y: height - 215,
-    size: 32, font: helveticaBold, color: rgb(0.1, 0.1, 0.5),
+    x: (width - nameW) / 2, y: nameY,
+    size: nameSize, font: helveticaBold, color: navy,
   });
 
   // Underline under name
   page.drawLine({
-    start: { x: (width - nameWidth) / 2 - 20, y: height - 220 },
-    end: { x: (width + nameWidth) / 2 + 20, y: height - 220 },
-    thickness: 1, color: rgb(0.6, 0.5, 0.2),
+    start: { x: (width - nameW) / 2 - 30, y: nameY - 8 },
+    end: { x: (width + nameW) / 2 + 30, y: nameY - 8 },
+    thickness: 1.5, color: darkGold,
   });
 
-  // Body text
-  const bodyText = `has successfully completed the interview for the position of`;
-  const bodyWidth = helvetica.widthOfTextAtSize(bodyText, 13);
-  page.drawText(bodyText, {
-    x: (width - bodyWidth) / 2, y: height - 255,
-    size: 13, font: helvetica, color: rgb(0.3, 0.3, 0.3),
-  });
-
-  // Interview Title
-  const titleWidth = helveticaBold.widthOfTextAtSize(data.interview_title, 22);
-  page.drawText(data.interview_title, {
-    x: (width - titleWidth) / 2, y: height - 285,
-    size: 22, font: helveticaBold, color: rgb(0.15, 0.22, 0.45),
-  });
-
-  // Award & Score
-  const awardLabel = data.award.replace('_', ' ').replace(/\b\w/g, c => c.toUpperCase());
-  const scoreText = `Award: ${awardLabel}  |  Total Score: ${data.total_score} / 25`;
-  const scoreWidth = helvetica.widthOfTextAtSize(scoreText, 13);
-  page.drawText(scoreText, {
-    x: (width - scoreWidth) / 2, y: height - 320,
-    size: 13, font: helvetica, color: rgb(0.3, 0.3, 0.3),
-  });
-
-  // Skills breakdown
-  const skills = [
-    { label: "Communication Skills", score: data.communication_skills },
-    { label: "Technical Knowledge", score: data.technical_knowledge },
-    { label: "Problem Solving", score: data.problem_solving },
-    { label: "Attitude & Behavior", score: data.attitude_behavior },
-    { label: "Confidence & Body Language", score: data.confidence_body_language },
+  // ─── Body paragraph ───
+  const bodyLines = [
+    `The student successfully completed cloud technical interview preparation`,
+    `and gained real-world cloud computing skills.`,
+    `The program enhanced technical expertise in cloud fundamentals along with`,
+    `soft skills such as communication, problem-solving, teamwork, and interview`,
+    `confidence.`,
   ];
 
-  let yPos = height - 355;
-  for (const skill of skills) {
-    const skillText = `${skill.label}: ${skill.score}/5`;
-    const sw = helvetica.widthOfTextAtSize(skillText, 10);
-    page.drawText(skillText, {
-      x: (width - sw) / 2, y: yPos,
-      size: 10, font: helvetica, color: rgb(0.45, 0.45, 0.45),
+  let bodyY = nameY - 45;
+  for (const line of bodyLines) {
+    const lw = timesRoman.widthOfTextAtSize(line, 12);
+    page.drawText(line, {
+      x: 80, y: bodyY,
+      size: 12, font: timesRoman, color: darkText,
     });
-    yPos -= 16;
+    bodyY -= 18;
   }
 
-  // Date (right side)
+  // ─── Award & Score (centered) ───
+  const awardLabel = data.award.replace('_', ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
+  const scoreText = `Award: ${awardLabel}   |   Total Score: ${data.total_score} / 25`;
+  const scoreW = helveticaBold.widthOfTextAtSize(scoreText, 13);
+  page.drawText(scoreText, {
+    x: (width - scoreW) / 2, y: bodyY - 10,
+    size: 13, font: helveticaBold, color: navy,
+  });
+
+  // ─── Date (right side) ───
   const dateText = `Date: ${data.interview_date}`;
-  const dateWidth = helvetica.widthOfTextAtSize(dateText, 11);
+  const dateW = helvetica.widthOfTextAtSize(dateText, 11);
   page.drawText(dateText, {
-    x: width - dateWidth - 60, y: 80,
-    size: 11, font: helvetica, color: rgb(0.4, 0.4, 0.4),
+    x: width - dateW - 80, y: bodyY - 10,
+    size: 11, font: helvetica, color: grayText,
   });
 
-  // Footer: Fortune Cloud Management
-  const footerText = "Fortune Cloud Management";
-  const footerWidth = helveticaBold.widthOfTextAtSize(footerText, 12);
-  page.drawText(footerText, {
-    x: 60, y: 80,
-    size: 12, font: helveticaBold, color: rgb(0.15, 0.22, 0.45),
-  });
-
-  // Signature line
+  // ─── Bottom border line ───
   page.drawLine({
-    start: { x: 60, y: 95 },
-    end: { x: 60 + footerWidth, y: 95 },
-    thickness: 1, color: rgb(0.3, 0.3, 0.3),
+    start: { x: 60, y: 100 },
+    end: { x: width - 60, y: 100 },
+    thickness: 1, color: darkGold,
   });
 
-  const sigText = "Authorized Signatory";
-  page.drawText(sigText, {
-    x: 60, y: 65,
-    size: 9, font: timesRomanItalic, color: rgb(0.5, 0.5, 0.5),
+  // ─── Three Trainers / Signatories ───
+  const trainers = [
+    { name: "Trupti Mane", title: "DevOps and Cloud Trainer" },
+    { name: "Swati Zampal", title: "DevOps and Cloud Trainer" },
+    { name: "Ravindra Bagle", title: "DevOps and Cloud Trainer" },
+  ];
+
+  const sigSpacing = (width - 120) / 3;
+  trainers.forEach((trainer, i) => {
+    const xCenter = 60 + sigSpacing * i + sigSpacing / 2;
+
+    // Signature line
+    page.drawLine({
+      start: { x: xCenter - 70, y: 80 },
+      end: { x: xCenter + 70, y: 80 },
+      thickness: 1, color: darkText,
+    });
+
+    // Name
+    const nw = helveticaBold.widthOfTextAtSize(trainer.name, 11);
+    page.drawText(trainer.name, {
+      x: xCenter - nw / 2, y: 65,
+      size: 11, font: helveticaBold, color: darkText,
+    });
+
+    // Title
+    const tw = helvetica.widthOfTextAtSize(trainer.title, 9);
+    page.drawText(trainer.title, {
+      x: xCenter - tw / 2, y: 52,
+      size: 9, font: helvetica, color: grayText,
+    });
   });
 
   return await pdfDoc.save();
