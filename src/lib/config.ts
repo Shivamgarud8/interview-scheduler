@@ -14,7 +14,7 @@ export const EMAIL_CONFIG = {
 
 // ─── Email Scheduling ───
 export const SCHEDULE_CONFIG = {
-  CERTIFICATE_SEND_TIME: '20:00', // 8 PM
+  CERTIFICATE_SEND_TIME: '19:00', // 7 PM IST
   TIMEZONE: 'Asia/Kolkata',
   AUTO_EMAIL_ENABLED: true,
 } as const;
