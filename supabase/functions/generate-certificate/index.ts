@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { PDFDocument, rgb, StandardFonts } from "https://esm.sh/pdf-lib@1.17.1";
+import { PDFDocument, rgb, StandardFonts, degrees } from "https://esm.sh/pdf-lib@1.17.1";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -23,6 +23,25 @@ interface CertificateRequest {
   send_email: boolean;
 }
 
+function drawSeal(page: any, cx: number, cy: number, radius: number, colors: any) {
+  const { gold, darkGold, navy } = colors;
+  // Outer ring
+  for (let i = 0; i < 24; i++) {
+    const angle = (i * 15 * Math.PI) / 180;
+    const outerR = radius + 8;
+    const innerR = radius - 2;
+    const r = i % 2 === 0 ? outerR : innerR;
+    const x = cx + Math.cos(angle) * r;
+    const y = cy + Math.sin(angle) * r;
+    page.drawCircle({ x, y, size: 4, color: gold });
+  }
+  // Main circle
+  page.drawCircle({ x: cx, y: cy, size: radius, borderColor: darkGold, borderWidth: 3, color: rgb(1, 1, 1), opacity: 0 });
+  page.drawCircle({ x: cx, y: cy, size: radius - 5, borderColor: navy, borderWidth: 1.5 });
+  // Inner circle
+  page.drawCircle({ x: cx, y: cy, size: radius - 15, borderColor: darkGold, borderWidth: 1 });
+}
+
 async function generateCertificatePDF(data: CertificateRequest): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
   const page = pdfDoc.addPage([842, 595]); // A4 landscape
@@ -30,155 +49,204 @@ async function generateCertificatePDF(data: CertificateRequest): Promise<Uint8Ar
 
   const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
   const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
-  const timesRomanItalic = await pdfDoc.embedFont(StandardFonts.TimesRomanItalic);
-
   const timesRoman = await pdfDoc.embedFont(StandardFonts.TimesRoman);
+  const timesItalic = await pdfDoc.embedFont(StandardFonts.TimesRomanItalic);
+  const timesBold = await pdfDoc.embedFont(StandardFonts.TimesRomanBold);
+  const timesBoldItalic = await pdfDoc.embedFont(StandardFonts.TimesRomanBoldItalic);
 
   // Colors
-  const navy = rgb(0.12, 0.15, 0.35);
-  const gold = rgb(0.78, 0.6, 0.1);
-  const darkGold = rgb(0.65, 0.5, 0.05);
-  const darkText = rgb(0.2, 0.2, 0.2);
-  const grayText = rgb(0.4, 0.4, 0.4);
+  const navy = rgb(0.08, 0.12, 0.28);
+  const darkNavy = rgb(0.05, 0.08, 0.2);
+  const gold = rgb(0.8, 0.65, 0.15);
+  const darkGold = rgb(0.7, 0.55, 0.08);
+  const lightGold = rgb(0.92, 0.82, 0.45);
+  const darkText = rgb(0.15, 0.15, 0.15);
+  const grayText = rgb(0.35, 0.35, 0.35);
+  const white = rgb(1, 1, 1);
+  const cream = rgb(0.99, 0.97, 0.92);
 
-  // ─── Decorative corner triangles (navy + gold) ───
-  // Top-left navy triangle
-  page.drawRectangle({ x: 0, y: height - 80, width: 80, height: 80, color: navy });
-  // Bottom-right navy triangle  
-  page.drawRectangle({ x: width - 80, y: 0, width: 80, height: 80, color: navy });
-  // Top-left gold accent
-  page.drawRectangle({ x: 0, y: height - 90, width: 10, height: 90, color: gold });
-  page.drawRectangle({ x: 0, y: height - 10, width: 90, height: 10, color: gold });
-  // Bottom-right gold accent
-  page.drawRectangle({ x: width - 10, y: 0, width: 10, height: 90, color: gold });
-  page.drawRectangle({ x: width - 90, y: 0, width: 90, height: 10, color: gold });
+  // ─── Background ───
+  page.drawRectangle({ x: 0, y: 0, width, height, color: cream });
 
-  // ─── Top border line ───
+  // ─── Outer decorative border (navy) ───
+  const bm = 15; // border margin
+  page.drawRectangle({ x: bm, y: bm, width: width - bm * 2, height: height - bm * 2, borderColor: navy, borderWidth: 3 });
+
+  // ─── Inner decorative border (gold) ───
+  const im = 25;
+  page.drawRectangle({ x: im, y: im, width: width - im * 2, height: height - im * 2, borderColor: darkGold, borderWidth: 1.5 });
+
+  // ─── Second inner border (navy thin) ───
+  const im2 = 30;
+  page.drawRectangle({ x: im2, y: im2, width: width - im2 * 2, height: height - im2 * 2, borderColor: navy, borderWidth: 0.5 });
+
+  // ─── Corner ornaments ───
+  const cornerSize = 40;
+  const corners = [
+    { x: im + 5, y: height - im - 5 - cornerSize },
+    { x: width - im - 5 - cornerSize, y: height - im - 5 - cornerSize },
+    { x: im + 5, y: im + 5 },
+    { x: width - im - 5 - cornerSize, y: im + 5 },
+  ];
+  corners.forEach(c => {
+    page.drawRectangle({ x: c.x, y: c.y, width: cornerSize, height: cornerSize, borderColor: gold, borderWidth: 1 });
+    page.drawRectangle({ x: c.x + 5, y: c.y + 5, width: cornerSize - 10, height: cornerSize - 10, borderColor: darkGold, borderWidth: 0.5 });
+  });
+
+  // ─── Top navy banner ───
+  page.drawRectangle({ x: 60, y: height - 75, width: width - 120, height: 40, color: navy });
+
+  // ─── Institute name in banner ───
+  const instText = "FORTUNE CLOUD TECHNOLOGIES";
+  const instSize = 16;
+  const instW = helveticaBold.widthOfTextAtSize(instText, instSize);
+  page.drawText(instText, {
+    x: (width - instW) / 2, y: height - 62,
+    size: instSize, font: helveticaBold, color: gold,
+  });
+
+  // ─── Gold line under banner ───
   page.drawLine({
-    start: { x: 60, y: height - 30 },
-    end: { x: width - 60, y: height - 30 },
-    thickness: 2, color: darkGold,
+    start: { x: 100, y: height - 82 },
+    end: { x: width - 100, y: height - 82 },
+    thickness: 2, color: gold,
   });
 
-  // ─── Inner border ───
-  page.drawRectangle({
-    x: 40, y: 40, width: width - 80, height: height - 80,
-    borderColor: navy, borderWidth: 1.5,
+  // ─── CERTIFICATE OF EXCELLENCE ───
+  const certLine1 = "CERTIFICATE";
+  const certSize1 = 42;
+  const cw1 = helveticaBold.widthOfTextAtSize(certLine1, certSize1);
+  page.drawText(certLine1, {
+    x: (width - cw1) / 2, y: height - 125,
+    size: certSize1, font: helveticaBold, color: navy,
   });
 
-  // ─── CERTIFICATE header ───
-  const certText = "CERTIFICATE";
-  const certSize = 52;
-  const certW = helveticaBold.widthOfTextAtSize(certText, certSize);
-  page.drawText(certText, {
-    x: (width - certW) / 2, y: height - 120,
-    size: certSize, font: helveticaBold, color: navy,
+  const certLine2 = "OF EXCELLENCE";
+  const certSize2 = 20;
+  const cw2 = helveticaBold.widthOfTextAtSize(certLine2, certSize2);
+  page.drawText(certLine2, {
+    x: (width - cw2) / 2, y: height - 150,
+    size: certSize2, font: helveticaBold, color: darkGold,
   });
 
-  // ─── Interview Title (subtitle) ───
-  const titleUpper = data.interview_title.toUpperCase();
-  // Split long titles into lines
-  const maxTitleWidth = width - 200;
-  let titleLines: string[] = [];
-  if (helveticaBold.widthOfTextAtSize(titleUpper, 18) > maxTitleWidth) {
-    const words = titleUpper.split(' ');
-    let line = '';
-    for (const word of words) {
-      const test = line ? `${line} ${word}` : word;
-      if (helveticaBold.widthOfTextAtSize(test, 18) > maxTitleWidth) {
-        titleLines.push(line);
-        line = word;
-      } else {
-        line = test;
-      }
-    }
-    if (line) titleLines.push(line);
-  } else {
-    titleLines = [titleUpper];
-  }
+  // ─── Program Title ───
+  const progTitle = "CLOUD TECHNICAL EXCELLENCE & INTERVIEW READINESS";
+  const progSize = 11;
+  const progW = helveticaBold.widthOfTextAtSize(progTitle, progSize);
+  page.drawText(progTitle, {
+    x: (width - progW) / 2, y: height - 175,
+    size: progSize, font: helveticaBold, color: grayText,
+  });
 
-  let titleY = height - 165;
-  for (const line of titleLines) {
-    const lw = helveticaBold.widthOfTextAtSize(line, 18);
-    page.drawText(line, {
-      x: (width - lw) / 2, y: titleY,
-      size: 18, font: helveticaBold, color: darkText,
-    });
-    titleY -= 24;
-  }
+  // ─── Decorative line ───
+  page.drawLine({
+    start: { x: 200, y: height - 185 },
+    end: { x: width - 200, y: height - 185 },
+    thickness: 1, color: gold,
+  });
 
-  // ─── "THIS CERTIFICATE IS PRESENTED TO :" ───
-  const presentText = "THIS CERTIFICATE IS PRESENTED TO :";
-  const presentW = helvetica.widthOfTextAtSize(presentText, 12);
+  // ─── "This certificate is proudly presented to" ───
+  const presentText = "This certificate is proudly presented to";
+  const presentW = timesItalic.widthOfTextAtSize(presentText, 13);
   page.drawText(presentText, {
-    x: (width - presentW) / 2, y: titleY - 15,
-    size: 12, font: helvetica, color: gold,
+    x: (width - presentW) / 2, y: height - 210,
+    size: 13, font: timesItalic, color: grayText,
   });
 
-  // ─── Candidate Name (centered, large, bold) ───
-  const nameSize = 36;
-  const nameW = helveticaBold.widthOfTextAtSize(data.student_name, nameSize);
-  const nameY = titleY - 65;
+  // ─── Student Name ───
+  const nameSize = 34;
+  const nameW = timesBoldItalic.widthOfTextAtSize(data.student_name, nameSize);
+  const nameY = height - 255;
   page.drawText(data.student_name, {
     x: (width - nameW) / 2, y: nameY,
-    size: nameSize, font: helveticaBold, color: navy,
+    size: nameSize, font: timesBoldItalic, color: navy,
   });
 
-  // Underline under name
+  // Gold underline
+  const underlineStart = (width - nameW) / 2 - 40;
+  const underlineEnd = (width + nameW) / 2 + 40;
   page.drawLine({
-    start: { x: (width - nameW) / 2 - 30, y: nameY - 8 },
-    end: { x: (width + nameW) / 2 + 30, y: nameY - 8 },
-    thickness: 1.5, color: darkGold,
+    start: { x: underlineStart, y: nameY - 10 },
+    end: { x: underlineEnd, y: nameY - 10 },
+    thickness: 2, color: gold,
+  });
+  // Thin secondary line
+  page.drawLine({
+    start: { x: underlineStart + 20, y: nameY - 15 },
+    end: { x: underlineEnd - 20, y: nameY - 15 },
+    thickness: 0.5, color: darkGold,
   });
 
-  // ─── Body paragraph ───
+  // ─── Body text ───
   const bodyLines = [
-    `The student successfully completed cloud technical interview preparation`,
-    `and gained real-world cloud computing skills.`,
-    `The program enhanced technical expertise in cloud fundamentals along with`,
-    `soft skills such as communication, problem-solving, teamwork, and interview`,
-    `confidence.`,
+    "for successfully completing the Cloud Technical Excellence & Interview Readiness Program.",
+    "The candidate has demonstrated strong knowledge in cloud fundamentals, DevOps practices,",
+    "real-world implementation, problem-solving skills, teamwork, and interview confidence.",
   ];
 
-  let bodyY = nameY - 45;
+  let bodyY = nameY - 40;
   for (const line of bodyLines) {
-    const lw = timesRoman.widthOfTextAtSize(line, 12);
+    const lw = timesRoman.widthOfTextAtSize(line, 11);
     page.drawText(line, {
-      x: 80, y: bodyY,
-      size: 12, font: timesRoman, color: darkText,
+      x: (width - lw) / 2, y: bodyY,
+      size: 11, font: timesRoman, color: darkText,
     });
-    bodyY -= 18;
+    bodyY -= 16;
   }
 
-  // ─── Award & Score (centered) ───
+  // ─── Award & Score box ───
   const awardLabel = data.award.replace('_', ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
-  const scoreText = `Award: ${awardLabel}   |   Total Score: ${data.total_score} / 25`;
-  const scoreW = helveticaBold.widthOfTextAtSize(scoreText, 13);
+  const boxY = bodyY - 15;
+  const boxW = 300;
+  const boxH = 28;
+  const boxX = (width - boxW) / 2;
+
+  page.drawRectangle({ x: boxX, y: boxY, width: boxW, height: boxH, color: navy, borderColor: gold, borderWidth: 1 });
+
+  const scoreText = `Award: ${awardLabel}  ·  Score: ${data.total_score} / 25`;
+  const scoreW = helveticaBold.widthOfTextAtSize(scoreText, 11);
   page.drawText(scoreText, {
-    x: (width - scoreW) / 2, y: bodyY - 10,
-    size: 13, font: helveticaBold, color: navy,
+    x: (width - scoreW) / 2, y: boxY + 9,
+    size: 11, font: helveticaBold, color: gold,
   });
 
-  // ─── Date (right side) ───
+  // ─── Certificate ID & Date ───
+  const certId = `FCT-${data.booking_id.substring(0, 8).toUpperCase()}`;
+  const certIdText = `Certificate ID: ${certId}`;
+  page.drawText(certIdText, {
+    x: 60, y: boxY - 20,
+    size: 9, font: helvetica, color: grayText,
+  });
+
   const dateText = `Date: ${data.interview_date}`;
-  const dateW = helvetica.widthOfTextAtSize(dateText, 11);
+  const dateW = helvetica.widthOfTextAtSize(dateText, 9);
   page.drawText(dateText, {
-    x: width - dateW - 80, y: bodyY - 10,
-    size: 11, font: helvetica, color: grayText,
+    x: width - dateW - 60, y: boxY - 20,
+    size: 9, font: helvetica, color: grayText,
   });
 
-  // ─── Bottom border line ───
+  // ─── Gold separator before signatures ───
   page.drawLine({
-    start: { x: 60, y: 100 },
-    end: { x: width - 60, y: 100 },
-    thickness: 1, color: darkGold,
+    start: { x: 60, y: 110 },
+    end: { x: width - 60, y: 110 },
+    thickness: 1.5, color: gold,
   });
 
-  // ─── Three Trainers / Signatories ───
+  // ─── Seal ───
+  drawSeal(page, width / 2, 140, 30, { gold, darkGold, navy });
+  // Star in center of seal
+  const starText = "★";
+  const starW = helveticaBold.widthOfTextAtSize(starText, 20);
+  page.drawText(starText, {
+    x: (width - starW) / 2, y: 133,
+    size: 20, font: helveticaBold, color: gold,
+  });
+
+  // ─── Three Signatories ───
   const trainers = [
-    { name: "Trupti Mane", title: "DevOps and Cloud Trainer" },
-    { name: "Swati Zampal", title: "DevOps and Cloud Trainer" },
-    { name: "Ravindra Bagle", title: "DevOps and Cloud Trainer" },
+    { name: "Trupti Mane", title: "Cloud & DevOps Trainer" },
+    { name: "Swati Zampal", title: "Cloud & DevOps Trainer" },
+    { name: "Ravindra Bagale", title: "Director, Fortune Cloud Technologies" },
   ];
 
   const sigSpacing = (width - 120) / 3;
@@ -187,24 +255,33 @@ async function generateCertificatePDF(data: CertificateRequest): Promise<Uint8Ar
 
     // Signature line
     page.drawLine({
-      start: { x: xCenter - 70, y: 80 },
-      end: { x: xCenter + 70, y: 80 },
-      thickness: 1, color: darkText,
+      start: { x: xCenter - 75, y: 85 },
+      end: { x: xCenter + 75, y: 85 },
+      thickness: 1, color: navy,
     });
 
     // Name
-    const nw = helveticaBold.widthOfTextAtSize(trainer.name, 11);
+    const nw = helveticaBold.widthOfTextAtSize(trainer.name, 10);
     page.drawText(trainer.name, {
-      x: xCenter - nw / 2, y: 65,
-      size: 11, font: helveticaBold, color: darkText,
+      x: xCenter - nw / 2, y: 70,
+      size: 10, font: helveticaBold, color: darkText,
     });
 
     // Title
-    const tw = helvetica.widthOfTextAtSize(trainer.title, 9);
+    const tw = helvetica.widthOfTextAtSize(trainer.title, 8);
     page.drawText(trainer.title, {
-      x: xCenter - tw / 2, y: 52,
-      size: 9, font: helvetica, color: grayText,
+      x: xCenter - tw / 2, y: 57,
+      size: 8, font: helvetica, color: grayText,
     });
+  });
+
+  // ─── Bottom navy bar ───
+  page.drawRectangle({ x: 60, y: 35, width: width - 120, height: 15, color: navy });
+  const bottomText = "Fortune Cloud Technologies  ·  Excellence in Cloud & DevOps Training";
+  const btW = helvetica.widthOfTextAtSize(bottomText, 7);
+  page.drawText(bottomText, {
+    x: (width - btW) / 2, y: 39,
+    size: 7, font: helvetica, color: gold,
   });
 
   return await pdfDoc.save();
@@ -278,7 +355,6 @@ const handler = async (req: Request): Promise<Response> => {
       const GMAIL_APP_PASSWORD = Deno.env.get("GMAIL_APP_PASSWORD");
 
       if (GMAIL_USER && GMAIL_APP_PASSWORD) {
-        // Get student email from booking
         const { data: booking } = await supabase
           .from("bookings")
           .select("student_email, student_name")
@@ -287,42 +363,43 @@ const handler = async (req: Request): Promise<Response> => {
 
         if (booking) {
           const awardLabel = data.award.replace('_', ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
-          
+
           const emailHtml = `<!DOCTYPE html>
 <html><head><meta charset="utf-8"></head>
 <body style="font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; background-color: #f4f4f5;">
   <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
-    <div style="background: linear-gradient(135deg, #f59e0b, #d97706); padding: 30px; border-radius: 12px 12px 0 0; text-align: center;">
-      <h1 style="color: #fff; margin: 0; font-size: 24px;">🏆 Your Participation Certificate</h1>
+    <div style="background: linear-gradient(135deg, #1a1f47, #2d3566); padding: 30px; border-radius: 12px 12px 0 0; text-align: center; border-bottom: 3px solid #c9a626;">
+      <h1 style="color: #c9a626; margin: 0; font-size: 22px;">🏆 Certificate of Excellence</h1>
+      <p style="color: #ffffff; margin: 8px 0 0; font-size: 13px;">Fortune Cloud Technologies</p>
     </div>
-    <div style="background: #fff; padding: 30px; border-radius: 0 0 12px 12px;">
+    <div style="background: #fff; padding: 30px; border-radius: 0 0 12px 12px; border: 1px solid #e5e7eb;">
       <p>Dear <strong>${data.student_name}</strong>,</p>
-      <p>Thank you for attending the interview for the position of <strong>${data.interview_title}</strong>.</p>
-      
-      <div style="background: #f8fafc; border-left: 4px solid #6366f1; padding: 20px; margin: 20px 0;">
-        <p style="font-weight: bold; color: #64748b; margin-top: 0;">Your Evaluation (0–5 scale)</p>
-        <p>• Communication Skills: <strong>${data.communication_skills}</strong></p>
-        <p>• Technical / Job Knowledge: <strong>${data.technical_knowledge}</strong></p>
-        <p>• Problem-Solving Ability: <strong>${data.problem_solving}</strong></p>
-        <p>• Positive Attitude & Professional Behavior: <strong>${data.attitude_behavior}</strong></p>
-        <p>• Confidence & Body Language: <strong>${data.confidence_body_language}</strong></p>
+      <p>Thank you for attending the interview for <strong>${data.interview_title}</strong>.</p>
+
+      <div style="background: #f8fafc; border-left: 4px solid #1a1f47; padding: 20px; margin: 20px 0; border-radius: 0 8px 8px 0;">
+        <p style="font-weight: bold; color: #1a1f47; margin-top: 0;">Your Evaluation (0–5 scale)</p>
+        <p style="margin: 6px 0;">• Communication Skills: <strong>${data.communication_skills}</strong></p>
+        <p style="margin: 6px 0;">• Technical / Job Knowledge: <strong>${data.technical_knowledge}</strong></p>
+        <p style="margin: 6px 0;">• Problem-Solving Ability: <strong>${data.problem_solving}</strong></p>
+        <p style="margin: 6px 0;">• Positive Attitude & Professional Behavior: <strong>${data.attitude_behavior}</strong></p>
+        <p style="margin: 6px 0;">• Confidence & Body Language: <strong>${data.confidence_body_language}</strong></p>
       </div>
-      
-      <div style="background: #fffbeb; border-left: 4px solid #f59e0b; padding: 20px; margin: 20px 0;">
+
+      <div style="background: #fffbeb; border-left: 4px solid #c9a626; padding: 20px; margin: 20px 0; border-radius: 0 8px 8px 0;">
         <p style="margin-top: 0;"><strong>Award:</strong> ${awardLabel}</p>
         <p><strong>Total Score:</strong> ${data.total_score} / 25</p>
       </div>
-      
+
       <p>Your participation certificate can be accessed here:</p>
-      <p><a href="${certificateUrl}" style="display: inline-block; padding: 12px 24px; background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; text-decoration: none; border-radius: 8px; font-weight: bold;">📄 Download Certificate</a></p>
-      
+      <p style="text-align: center;"><a href="${certificateUrl}" style="display: inline-block; padding: 14px 28px; background: linear-gradient(135deg, #1a1f47, #2d3566); color: #c9a626; text-decoration: none; border-radius: 8px; font-weight: bold; border: 1px solid #c9a626;">📄 Download Certificate</a></p>
+
       <p>We appreciate your time and will update you soon regarding the next steps.</p>
-      <p style="color: #64748b; margin-top: 30px;">Best regards,<br><strong>Fortune Cloud Management</strong></p>
+      <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 25px 0;">
+      <p style="color: #64748b;">Best regards,<br><strong>Fortune Cloud Technologies</strong></p>
     </div>
   </div>
 </body></html>`;
 
-          // Send email via SMTP
           try {
             const subject = `Your Participation Certificate – ${data.interview_title}`;
             await sendSmtpEmail(GMAIL_USER, GMAIL_APP_PASSWORD, booking.student_email, subject, emailHtml);
@@ -350,7 +427,7 @@ const handler = async (req: Request): Promise<Response> => {
 async function sendSmtpEmail(user: string, password: string, to: string, subject: string, html: string): Promise<void> {
   const boundary = "boundary_" + crypto.randomUUID().replace(/-/g, "");
   const rawMessage = [
-    `From: Fortune Cloud Management <${user}>`,
+    `From: Fortune Cloud Technologies <${user}>`,
     `To: ${to}`,
     `Subject: ${subject}`,
     `MIME-Version: 1.0`,
