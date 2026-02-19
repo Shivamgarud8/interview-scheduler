@@ -234,13 +234,8 @@ async function generateCertificatePDF(data: CertificateRequest): Promise<Uint8Ar
 
   // ─── Seal ───
   drawSeal(page, width / 2, 140, 30, { gold, darkGold, navy });
-  // Star in center of seal
-  const starText = "★";
-  const starW = helveticaBold.widthOfTextAtSize(starText, 20);
-  page.drawText(starText, {
-    x: (width - starW) / 2, y: 133,
-    size: 20, font: helveticaBold, color: gold,
-  });
+  // Small filled circle in center of seal
+  page.drawCircle({ x: width / 2, y: 140, size: 8, color: gold });
 
   // ─── Three Signatories ───
   const trainers = [
