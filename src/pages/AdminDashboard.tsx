@@ -17,6 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import Footer from '@/components/Footer';
 import StatCard from '@/components/StatCard';
+import { useAuth } from '@/hooks/useAuth';
 
 import { useInterviews, useSlots, useBookings } from '@/hooks/useInterviews';
 import { updateBookingStatus, saveEvaluation, exportToExcel, generateAndSendCertificate } from '@/lib/booking-actions';
@@ -26,6 +27,16 @@ import { AWARD_LABELS, SKILL_LABELS } from '@/types/database';
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
+  const { user, isAdmin, adminStatus, isLoading: authLoading } = useAuth();
+
+  useEffect(() => {
+    if (!authLoading) {
+      if (!user || adminStatus !== 'approved') {
+        navigate('/auth?returnTo=/admin');
+      }
+    }
+  }, [user, isAdmin, adminStatus, authLoading, navigate]);
+
   const { interviews, activeInterview, isLoading: interviewLoading, createInterview, selectInterview, resetAll, refetch: refetchInterviews } = useInterviews();
   const { slots, refetch: refetchSlots } = useSlots(activeInterview?.id || null);
   const { bookings, refetch: refetchBookings } = useBookings(activeInterview?.id || null);
