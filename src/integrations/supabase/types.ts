@@ -283,21 +283,27 @@ export type Database = {
       }
       user_roles: {
         Row: {
+          approval_token: string | null
           created_at: string
           id: string
           role: Database["public"]["Enums"]["app_role"]
+          status: Database["public"]["Enums"]["admin_status"]
           user_id: string
         }
         Insert: {
+          approval_token?: string | null
           created_at?: string
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
+          status?: Database["public"]["Enums"]["admin_status"]
           user_id: string
         }
         Update: {
+          approval_token?: string | null
           created_at?: string
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
+          status?: Database["public"]["Enums"]["admin_status"]
           user_id?: string
         }
         Relationships: []
@@ -307,6 +313,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_admin_status: { Args: { _user_id: string }; Returns: string }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -317,6 +324,7 @@ export type Database = {
       is_admin: { Args: never; Returns: boolean }
     }
     Enums: {
+      admin_status: "pending" | "approved" | "rejected"
       app_role: "admin" | "user"
       award_type: "excellent" | "very_good" | "good" | "average" | "poor"
       booking_status: "pending" | "done"
@@ -447,6 +455,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      admin_status: ["pending", "approved", "rejected"],
       app_role: ["admin", "user"],
       award_type: ["excellent", "very_good", "good", "average", "poor"],
       booking_status: ["pending", "done"],
