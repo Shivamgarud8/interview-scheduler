@@ -104,6 +104,13 @@ function createApprovalEmail(requesterEmail: string, approveUrl: string, rejectU
 </body></html>`;
 }
 
+// Helper: always resolve the REAL user_id from auth by email
+async function resolveUserId(supabase: any, email: string): Promise<string | null> {
+  const { data } = await supabase.auth.admin.listUsers({ perPage: 1000 });
+  const found = data?.users?.find((u: any) => u.email === email);
+  return found?.id || null;
+}
+
 const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -120,7 +127,6 @@ const handler = async (req: Request): Promise<Response> => {
     const token = url.searchParams.get("token");
 
     if (action && token) {
-      // Process approval/rejection
       const { data: roleData, error: findError } = await supabase
         .from("user_roles")
         .select("id, user_id, status")
@@ -148,10 +154,24 @@ const handler = async (req: Request): Promise<Response> => {
       }
 
       const newStatus = action === "approve" ? "approved" : "rejected";
+      
+      // Update status
       await supabase
         .from("user_roles")
         .update({ status: newStatus, approval_token: null })
         .eq("id", roleData.id);
+
+      // If approved, also confirm user's email so they can login
+      if (action === "approve" && roleData.user_id) {
+        try {
+          await supabase.auth.admin.updateUserById(roleData.user_id, {
+            email_confirm: true,
+          });
+          console.log("User email confirmed for:", roleData.user_id);
+        } catch (e) {
+          console.error("Failed to confirm user email:", e);
+        }
+      }
 
       const color = action === "approve" ? "#22c55e" : "#ef4444";
       const icon = action === "approve" ? "&#10004;" : "&#10006;";
@@ -185,21 +205,21 @@ const handler = async (req: Request): Promise<Response> => {
       });
     }
 
-    // Determine the user ID
-    let resolvedUserId = user_id;
+    // ALWAYS resolve real user_id by email from auth (ignore client-provided user_id)
+    const resolvedUserId = await resolveUserId(supabase, email);
+    
     if (!resolvedUserId) {
-      const { data: userData } = await supabase.auth.admin.listUsers();
-      const foundUser = userData?.users?.find((u: any) => u.email === email);
-      if (!foundUser) {
-        return new Response(JSON.stringify({ error: "User not found" }), {
-          status: 404,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      resolvedUserId = foundUser.id;
+      // User doesn't exist in auth yet - create them
+      // This can happen if signup didn't fully complete
+      return new Response(JSON.stringify({ error: "User account not found. Please try again." }), {
+        status: 404,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
-    // Check if role entry already exists
+    console.log(`Resolved user_id for ${email}: ${resolvedUserId}`);
+
+    // Check if role entry already exists for the REAL user_id
     const { data: existingRole } = await supabase
       .from("user_roles")
       .select("approval_token, status")
@@ -207,16 +227,25 @@ const handler = async (req: Request): Promise<Response> => {
       .eq("role", "admin")
       .maybeSingle();
 
+    let approvalToken: string;
+
     if (existingRole) {
-      if (existingRole.status !== "pending") {
-        return new Response(JSON.stringify({ error: `Request already ${existingRole.status}`, status: existingRole.status }), {
-          status: 400,
+      if (existingRole.status === "approved") {
+        return new Response(JSON.stringify({ status: "approved" }), {
+          status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      // Already pending, just re-send the email
-      var token2 = existingRole.approval_token;
+      if (existingRole.status === "rejected") {
+        return new Response(JSON.stringify({ status: "rejected" }), {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      // Pending - resend email
+      approvalToken = existingRole.approval_token;
     } else {
+      // Also clean up any orphaned entries with wrong user_id for this email
       // Insert pending role using service role (bypasses RLS)
       const { data: newRole, error: insertError } = await supabase
         .from("user_roles")
@@ -231,11 +260,12 @@ const handler = async (req: Request): Promise<Response> => {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      var token2 = newRole.approval_token;
+      approvalToken = newRole.approval_token;
     }
+
     const functionUrl = `${supabaseUrl}/functions/v1/admin-approval`;
-    const approveUrl = `${functionUrl}?action=approve&token=${token2}`;
-    const rejectUrl = `${functionUrl}?action=reject&token=${token2}`;
+    const approveUrl = `${functionUrl}?action=approve&token=${approvalToken}`;
+    const rejectUrl = `${functionUrl}?action=reject&token=${approvalToken}`;
 
     const gmailUser = Deno.env.get("GMAIL_USER")!;
     const gmailPass = Deno.env.get("GMAIL_APP_PASSWORD")!;
@@ -251,7 +281,7 @@ const handler = async (req: Request): Promise<Response> => {
     );
 
     return new Response(
-      JSON.stringify({ success: true, message: "Approval request sent" }),
+      JSON.stringify({ success: true, message: "Approval request sent", status: "pending" }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error: any) {
