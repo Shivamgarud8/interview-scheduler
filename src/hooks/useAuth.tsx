@@ -112,56 +112,39 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         options: { emailRedirectTo: `${window.location.origin}/` },
       });
 
+      let userId: string | null = null;
+
       if (signUpError) {
         // If already registered, try signing in
         if (signUpError.message.includes('already registered')) {
           const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
           if (signInError) return { error: signInError };
-          
-          // Check if already has a role
-          const { data: existingRole } = await supabase
-            .from('user_roles')
-            .select('status')
-            .eq('user_id', signInData.user.id)
-            .eq('role', 'admin')
-            .maybeSingle() as { data: { status: string } | null };
-
-          if (existingRole) {
-            return { error: null, status: existingRole.status };
-          }
-
-          // Insert pending role
-          await supabase.from('user_roles').insert({
-            user_id: signInData.user.id,
-            role: 'admin',
-            status: 'pending',
-          } as any);
-
-          // Send approval email
-          await supabase.functions.invoke('admin-approval', {
-            body: { email },
-          });
-
+          userId = signInData.user.id;
           await supabase.auth.signOut();
-          return { error: null, status: 'pending' };
+        } else {
+          return { error: signUpError };
         }
-        return { error: signUpError };
+      } else if (signUpData.user) {
+        userId = signUpData.user.id;
+        await supabase.auth.signOut();
       }
 
-      if (signUpData.user) {
-        // Insert pending role for new user
-        await supabase.from('user_roles').insert({
-          user_id: signUpData.user.id,
-          role: 'admin',
-          status: 'pending',
-        } as any);
+      if (!userId) {
+        return { error: new Error('Failed to create user account') };
+      }
 
-        // Send approval email
-        await supabase.functions.invoke('admin-approval', {
-          body: { email },
-        });
+      // Edge function handles both inserting role AND sending email (uses service role, bypasses RLS)
+      const { data, error: fnError } = await supabase.functions.invoke('admin-approval', {
+        body: { email, user_id: userId },
+      });
 
-        await supabase.auth.signOut();
+      if (fnError) {
+        return { error: fnError };
+      }
+
+      // Check if the response indicates an existing status
+      if (data?.status && data.status !== 'pending') {
+        return { error: null, status: data.status };
       }
 
       return { error: null, status: 'pending' };
