@@ -176,7 +176,7 @@ const handler = async (req: Request): Promise<Response> => {
     }
 
     const body = await req.json();
-    const { email } = body;
+    const { email, user_id } = body;
 
     if (!email) {
       return new Response(JSON.stringify({ error: "Email is required" }), {
@@ -185,40 +185,54 @@ const handler = async (req: Request): Promise<Response> => {
       });
     }
 
-    // Find the user's pending role entry
-    const { data: userData } = await supabase.auth.admin.listUsers();
-    const user = userData?.users?.find((u: any) => u.email === email);
-
-    if (!user) {
-      return new Response(JSON.stringify({ error: "User not found" }), {
-        status: 404,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    // Determine the user ID
+    let resolvedUserId = user_id;
+    if (!resolvedUserId) {
+      const { data: userData } = await supabase.auth.admin.listUsers();
+      const foundUser = userData?.users?.find((u: any) => u.email === email);
+      if (!foundUser) {
+        return new Response(JSON.stringify({ error: "User not found" }), {
+          status: 404,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      resolvedUserId = foundUser.id;
     }
 
-    // Get the approval token
-    const { data: roleEntry, error: roleError } = await supabase
+    // Check if role entry already exists
+    const { data: existingRole } = await supabase
       .from("user_roles")
       .select("approval_token, status")
-      .eq("user_id", user.id)
+      .eq("user_id", resolvedUserId)
       .eq("role", "admin")
-      .single();
+      .maybeSingle();
 
-    if (roleError || !roleEntry) {
-      return new Response(JSON.stringify({ error: "No admin request found" }), {
-        status: 404,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    if (existingRole) {
+      if (existingRole.status !== "pending") {
+        return new Response(JSON.stringify({ error: `Request already ${existingRole.status}`, status: existingRole.status }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      // Already pending, just re-send the email
+      var token2 = existingRole.approval_token;
+    } else {
+      // Insert pending role using service role (bypasses RLS)
+      const { data: newRole, error: insertError } = await supabase
+        .from("user_roles")
+        .insert({ user_id: resolvedUserId, role: "admin", status: "pending" })
+        .select("approval_token")
+        .single();
+
+      if (insertError) {
+        console.error("Insert error:", insertError);
+        return new Response(JSON.stringify({ error: "Failed to create admin request" }), {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      var token2 = newRole.approval_token;
     }
-
-    if (roleEntry.status !== "pending") {
-      return new Response(JSON.stringify({ error: `Request already ${roleEntry.status}` }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const token2 = roleEntry.approval_token;
     const functionUrl = `${supabaseUrl}/functions/v1/admin-approval`;
     const approveUrl = `${functionUrl}?action=approve&token=${token2}`;
     const rejectUrl = `${functionUrl}?action=reject&token=${token2}`;
