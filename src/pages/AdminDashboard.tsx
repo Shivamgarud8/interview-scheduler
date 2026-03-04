@@ -568,10 +568,8 @@ const AdminDashboard = () => {
                   bookings.map((booking, index) => {
                     const isCertified = booking.certification?.is_sent;
                     const hasCertUrl = !!booking.certification?.certificate_url;
-                    const isChecked = certifyingBookings.has(booking.id);
                     const isSending = sendingCerts.has(booking.id);
                     const canCertify = booking.status === 'done' && booking.evaluation;
-                    const deliveryMode = certDeliveryMode[booking.id] || 'now';
 
                     return (
                       <TableRow key={booking.id}>
