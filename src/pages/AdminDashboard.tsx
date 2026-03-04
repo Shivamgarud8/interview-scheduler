@@ -502,10 +502,25 @@ const AdminDashboard = () => {
                         <Badge variant="default" className="text-xs">Active</Badge>
                       )}
                     </div>
-                    <div className="flex gap-3 mt-3 text-xs text-muted-foreground">
-                      <span>{interview.panels} Panels</span>
-                      <span>{interview.slot_duration} min slots</span>
-                      <span>{interview.total_slots} total</span>
+                    <div className="flex items-center gap-3 mt-3 justify-between">
+                      <div className="flex gap-3 text-xs text-muted-foreground">
+                        <span>{interview.panels} Panels</span>
+                        <span>{interview.slot_duration} min slots</span>
+                        <span>{interview.total_slots} total</span>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeleteInterviewId(interview.id);
+                          setIsDeleteDialogOpen(true);
+                        }}
+                      >
+                        <X className="h-3 w-3 mr-1" />
+                        Delete
+                      </Button>
                     </div>
                   </CardContent>
                 </Card>
@@ -547,6 +562,28 @@ const AdminDashboard = () => {
                   <span className="text-muted-foreground">Slot Duration:</span>{' '}
                   <span className="font-medium">{activeInterview.slot_duration} min</span>
                 </div>
+              </div>
+              <div className="flex flex-wrap gap-2 mt-4">
+                <Button
+                  size="sm"
+                  variant="default"
+                  className="gap-1"
+                  disabled={isBulkSending}
+                  onClick={handleBulkSendNow}
+                >
+                  {isBulkSending ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Send className="h-3 w-3" />}
+                  Send All Certificates Now
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-1"
+                  disabled={isBulkScheduling}
+                  onClick={handleBulkSchedule}
+                >
+                  {isBulkScheduling ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Timer className="h-3 w-3" />}
+                  Schedule All for 7 PM
+                </Button>
               </div>
             </CardContent>
           </Card>
