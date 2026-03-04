@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Plus, Download, RefreshCw, Trash2, Calendar, Clock, Users, 
-  AlertTriangle, Check, Award, Briefcase, Send, Timer
+  AlertTriangle, Check, Award, Briefcase, Send, Timer, X
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,7 +20,7 @@ import StatCard from '@/components/StatCard';
 import { useAuth } from '@/hooks/useAuth';
 
 import { useInterviews, useSlots, useBookings } from '@/hooks/useInterviews';
-import { updateBookingStatus, saveEvaluation, exportToExcel, generateAndSendCertificate } from '@/lib/booking-actions';
+import { updateBookingStatus, saveEvaluation, exportToExcel, generateAndSendCertificate, sendAllCertificatesNow, scheduleAllCertificates } from '@/lib/booking-actions';
 import { toast } from '@/hooks/use-toast';
 import type { InterviewFormData, BookingWithEvaluation, EvaluationFormData, AwardType } from '@/types/database';
 import { AWARD_LABELS, SKILL_LABELS } from '@/types/database';
@@ -37,7 +37,7 @@ const AdminDashboard = () => {
     }
   }, [user, isAdmin, adminStatus, authLoading, navigate]);
 
-  const { interviews, activeInterview, isLoading: interviewLoading, createInterview, selectInterview, resetAll, refetch: refetchInterviews } = useInterviews();
+  const { interviews, activeInterview, isLoading: interviewLoading, createInterview, selectInterview, deleteInterview, resetAll, refetch: refetchInterviews } = useInterviews();
   const { slots, refetch: refetchSlots } = useSlots(activeInterview?.id || null);
   const { bookings, refetch: refetchBookings } = useBookings(activeInterview?.id || null);
 
@@ -47,6 +47,11 @@ const AdminDashboard = () => {
   const [selectedBooking, setSelectedBooking] = useState<BookingWithEvaluation | null>(null);
   const [resetCountdown, setResetCountdown] = useState(10);
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
+  const [deleteCountdown, setDeleteCountdown] = useState(5);
+  const [deleteInterviewId, setDeleteInterviewId] = useState<string | null>(null);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isBulkSending, setIsBulkSending] = useState(false);
+  const [isBulkScheduling, setIsBulkScheduling] = useState(false);
   const [certifyingBookings, setCertifyingBookings] = useState<Set<string>>(new Set());
   const [certDeliveryMode, setCertDeliveryMode] = useState<Record<string, 'now' | 'schedule'>>({});
   const [sendingCerts, setSendingCerts] = useState<Set<string>>(new Set());
