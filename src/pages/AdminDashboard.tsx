@@ -50,8 +50,7 @@ const AdminDashboard = () => {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isBulkSending, setIsBulkSending] = useState(false);
   const [isBulkScheduling, setIsBulkScheduling] = useState(false);
-  const [certifyingBookings, setCertifyingBookings] = useState<Set<string>>(new Set());
-  const [certDeliveryMode, setCertDeliveryMode] = useState<Record<string, 'now' | 'schedule'>>({});
+  const [sendingCerts, setSendingCerts] = useState<Set<string>>(new Set());
   const [sendingCerts, setSendingCerts] = useState<Set<string>>(new Set());
   
   const [formData, setFormData] = useState<InterviewFormData>({
