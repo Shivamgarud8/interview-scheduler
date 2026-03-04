@@ -798,6 +798,27 @@ const AdminDashboard = () => {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Delete Interview Dialog */}
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-destructive" />
+              Delete This Interview?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently remove this interview and all its candidates, slots, evaluations, and certificates. Other interviews will not be affected.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setDeleteInterviewId(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteInterview} disabled={deleteCountdown > 0} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              {deleteCountdown > 0 ? `Deleting in ${deleteCountdown}s...` : 'Yes, Delete Interview'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
