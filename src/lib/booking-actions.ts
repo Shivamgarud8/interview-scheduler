@@ -362,3 +362,107 @@ export const generateAndSendCertificate = async (
 
 // Keep legacy function for backward compat
 export const sendCertificate = generateAndSendCertificate;
+
+// Bulk: Send all certificates now for an interview
+export const sendAllCertificatesNow = async (
+  interviewId: string,
+  interviewTitle: string,
+  interviewDate: string
+): Promise<number> => {
+  const { data: bookings } = await supabase
+    .from('bookings')
+    .select(`*, evaluation:evaluations(*), certification:certifications(*)`)
+    .eq('interview_id', interviewId)
+    .eq('status', 'done') as { data: any[] | null };
+
+  if (!bookings?.length) {
+    toast({ title: 'No Eligible Candidates', description: 'No candidates with Done status found.', variant: 'destructive' });
+    return 0;
+  }
+
+  let sent = 0;
+  for (const booking of bookings) {
+    const eval_ = Array.isArray(booking.evaluation) ? booking.evaluation[0] : booking.evaluation;
+    const cert = Array.isArray(booking.certification) ? booking.certification[0] : booking.certification;
+    if (!eval_ || cert?.is_sent) continue;
+
+    const success = await generateAndSendCertificate(
+      booking.id, booking.student_name, interviewTitle, interviewDate,
+      eval_.award, eval_.total_score,
+      {
+        communication_skills: eval_.communication_skills,
+        technical_knowledge: eval_.technical_knowledge,
+        problem_solving: eval_.problem_solving,
+        attitude_behavior: eval_.attitude_behavior,
+        confidence_body_language: eval_.confidence_body_language,
+      },
+      true
+    );
+    if (success) sent++;
+  }
+
+  toast({ title: `Bulk Send Complete`, description: `${sent} certificate(s) sent successfully.` });
+  return sent;
+};
+
+// Bulk: Schedule all certificates for 7 PM
+export const scheduleAllCertificates = async (
+  interviewId: string,
+  interviewTitle: string,
+  interviewDate: string
+): Promise<number> => {
+  const { data: bookings } = await supabase
+    .from('bookings')
+    .select(`*, evaluation:evaluations(*), certification:certifications(*)`)
+    .eq('interview_id', interviewId)
+    .eq('status', 'done') as { data: any[] | null };
+
+  if (!bookings?.length) {
+    toast({ title: 'No Eligible Candidates', description: 'No candidates with Done status found.', variant: 'destructive' });
+    return 0;
+  }
+
+  // Calculate next 7 PM IST
+  const now = new Date();
+  const istOffset = 5.5 * 60 * 60 * 1000;
+  const istNow = new Date(now.getTime() + istOffset);
+  let scheduledTime = new Date(istNow);
+  scheduledTime.setHours(19, 0, 0, 0);
+  if (istNow >= scheduledTime) {
+    scheduledTime.setDate(scheduledTime.getDate() + 1);
+  }
+  // Convert back to UTC
+  const scheduledUtc = new Date(scheduledTime.getTime() - istOffset);
+
+  let scheduled = 0;
+  for (const booking of bookings) {
+    const eval_ = Array.isArray(booking.evaluation) ? booking.evaluation[0] : booking.evaluation;
+    const cert = Array.isArray(booking.certification) ? booking.certification[0] : booking.certification;
+    if (!eval_ || cert?.is_sent) continue;
+
+    // Generate certificate but don't send
+    const success = await generateAndSendCertificate(
+      booking.id, booking.student_name, interviewTitle, interviewDate,
+      eval_.award, eval_.total_score,
+      {
+        communication_skills: eval_.communication_skills,
+        technical_knowledge: eval_.technical_knowledge,
+        problem_solving: eval_.problem_solving,
+        attitude_behavior: eval_.attitude_behavior,
+        confidence_body_language: eval_.confidence_body_language,
+      },
+      false
+    );
+    if (success) {
+      // Mark as scheduled
+      await supabase
+        .from('certifications')
+        .update({ is_scheduled: true, scheduled_time: scheduledUtc.toISOString() } as any)
+        .eq('booking_id', booking.id);
+      scheduled++;
+    }
+  }
+
+  toast({ title: `Certificates Scheduled ⏰`, description: `${scheduled} certificate(s) scheduled for 7:00 PM IST.` });
+  return scheduled;
+};
