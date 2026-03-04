@@ -12,6 +12,7 @@ import { useActiveInterviews, useSlots } from '@/hooks/useInterviews';
 import { bookSlot, bookWalkin } from '@/lib/booking-actions';
 import type { Interview, Slot, BookingFormData } from '@/types/database';
 import { cn } from '@/lib/utils';
+import SlotFilters, { type StatusFilter, type TimeFilter } from '@/components/SlotFilters';
 
 const formSchema = z.object({
   student_name: z.string().min(2, 'Name must be at least 2 characters').max(100),
@@ -35,6 +36,8 @@ const StudentBooking = () => {
     student_phone: '',
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [statusFilters, setStatusFilters] = useState<StatusFilter[]>(['all']);
+  const [timeFilters, setTimeFilters] = useState<TimeFilter[]>([]);
 
   // Auto-refresh every 5 seconds
   useEffect(() => {
@@ -106,8 +109,37 @@ const StudentBooking = () => {
     }
   };
 
-  // Group slots by group_number
-  const groupedSlots = slots.reduce((acc, slot) => {
+  // Filter slots
+  const parseSlotHour = (slot: Slot): number => {
+    // start_time is like "09:00:00" or "14:30:00"
+    const parts = slot.start_time.split(':');
+    return parseInt(parts[0], 10);
+  };
+
+  const filteredSlots = slots.filter(slot => {
+    // Status filter
+    if (!statusFilters.includes('all')) {
+      const wantAvailable = statusFilters.includes('available');
+      const wantBooked = statusFilters.includes('booked');
+      if (wantAvailable && !wantBooked && slot.is_booked) return false;
+      if (wantBooked && !wantAvailable && !slot.is_booked) return false;
+    }
+    // Time filter
+    if (timeFilters.length > 0) {
+      const h = parseSlotHour(slot);
+      const matchesAny = timeFilters.some(tf => {
+        if (tf === 'morning') return h >= 9 && h < 12;
+        if (tf === 'afternoon') return h >= 12 && h < 16;
+        if (tf === 'evening') return h >= 16;
+        return false;
+      });
+      if (!matchesAny) return false;
+    }
+    return true;
+  });
+
+  // Group filtered slots by group_number
+  const groupedSlots = filteredSlots.reduce((acc, slot) => {
     if (!acc[slot.group_number]) {
       acc[slot.group_number] = { time_slot: slot.time_slot, slots: [] };
     }
@@ -274,6 +306,16 @@ const StudentBooking = () => {
                 </CardContent>
               </Card>
             </div>
+
+            {/* Filters */}
+            <SlotFilters
+              statusFilters={statusFilters}
+              timeFilters={timeFilters}
+              onStatusChange={setStatusFilters}
+              onTimeChange={setTimeFilters}
+              filteredCount={filteredSlots.length}
+              totalCount={totalSlots}
+            />
 
             {/* Legend */}
             <div className="flex items-center gap-6 mb-6">
