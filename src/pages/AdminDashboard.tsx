@@ -51,7 +51,6 @@ const AdminDashboard = () => {
   const [isBulkSending, setIsBulkSending] = useState(false);
   const [isBulkScheduling, setIsBulkScheduling] = useState(false);
   const [sendingCerts, setSendingCerts] = useState<Set<string>>(new Set());
-  const [sendingCerts, setSendingCerts] = useState<Set<string>>(new Set());
   
   const [formData, setFormData] = useState<InterviewFormData>({
     title: '',
