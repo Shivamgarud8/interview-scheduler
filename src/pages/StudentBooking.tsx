@@ -119,10 +119,10 @@ const StudentBooking = () => {
   const filteredSlots = slots.filter(slot => {
     // Status filter
     if (!statusFilters.includes('all')) {
-      if (statusFilters.includes('available') && slot.is_booked) return false;
-      if (statusFilters.includes('booked') && !slot.is_booked) return false;
-      if (statusFilters.length === 1 && statusFilters[0] === 'available' && slot.is_booked) return false;
-      if (statusFilters.length === 1 && statusFilters[0] === 'booked' && !slot.is_booked) return false;
+      const wantAvailable = statusFilters.includes('available');
+      const wantBooked = statusFilters.includes('booked');
+      if (wantAvailable && !wantBooked && slot.is_booked) return false;
+      if (wantBooked && !wantAvailable && !slot.is_booked) return false;
     }
     // Time filter
     if (timeFilters.length > 0) {
