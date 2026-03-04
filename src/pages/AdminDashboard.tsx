@@ -679,50 +679,34 @@ const AdminDashboard = () => {
                           ) : hasCertUrl ? (
                             <Badge variant="secondary" className="text-xs">⏰ Scheduled</Badge>
                           ) : canCertify ? (
-                            <Checkbox
-                              checked={isChecked}
-                              onCheckedChange={(checked) => handleCertifyToggle(booking.id, !!checked)}
-                            />
+                            <div className="flex items-center justify-center gap-1">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 w-7 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
+                                disabled={isSending}
+                                onClick={() => handleQuickSend(booking)}
+                                title="Send Now"
+                              >
+                                {isSending ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 w-7 p-0 text-amber-600 hover:text-amber-700 hover:bg-amber-50"
+                                disabled={isSending}
+                                onClick={() => handleQuickSchedule(booking)}
+                                title="Schedule for 7 PM"
+                              >
+                                <Timer className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
                           ) : (
                             <span className="text-muted-foreground text-xs">—</span>
                           )}
                         </TableCell>
                         <TableCell>
-                          {isChecked && canCertify && (
-                            <div className="flex items-center gap-2">
-                              <RadioGroup
-                                value={deliveryMode}
-                                onValueChange={(val: string) => setCertDeliveryMode(prev => ({ ...prev, [booking.id]: val as 'now' | 'schedule' }))}
-                                className="flex gap-2"
-                              >
-                                <div className="flex items-center gap-1">
-                                  <RadioGroupItem value="now" id={`now-${booking.id}`} />
-                                  <Label htmlFor={`now-${booking.id}`} className="text-xs cursor-pointer">Now</Label>
-                                </div>
-                                <div className="flex items-center gap-1">
-                                  <RadioGroupItem value="schedule" id={`sched-${booking.id}`} />
-                                  <Label htmlFor={`sched-${booking.id}`} className="text-xs cursor-pointer">7 PM</Label>
-                                </div>
-                              </RadioGroup>
-                              <Button
-                                size="sm"
-                                variant="default"
-                                className="h-7 text-xs gap-1"
-                                disabled={isSending}
-                                onClick={() => handleSendCertificate(booking)}
-                              >
-                                {isSending ? (
-                                  <RefreshCw className="h-3 w-3 animate-spin" />
-                                ) : deliveryMode === 'now' ? (
-                                  <Send className="h-3 w-3" />
-                                ) : (
-                                  <Timer className="h-3 w-3" />
-                                )}
-                                {isSending ? '...' : deliveryMode === 'now' ? 'Send' : 'Schedule'}
-                              </Button>
-                            </div>
-                          )}
-                          {isCertified && hasCertUrl && (
+                          {(isCertified || hasCertUrl) && (
                             <a
                               href={booking.certification?.certificate_url || '#'}
                               target="_blank"
