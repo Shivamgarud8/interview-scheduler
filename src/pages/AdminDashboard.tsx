@@ -101,6 +101,23 @@ const AdminDashboard = () => {
     }
   }, [isResetDialogOpen]);
 
+  // Delete interview countdown timer
+  useEffect(() => {
+    if (isDeleteDialogOpen) {
+      setDeleteCountdown(5);
+      const timer = setInterval(() => {
+        setDeleteCountdown((prev) => {
+          if (prev <= 1) {
+            clearInterval(timer);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+      return () => clearInterval(timer);
+    }
+  }, [isDeleteDialogOpen]);
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value, type } = e.target;
     setFormData(prev => ({
