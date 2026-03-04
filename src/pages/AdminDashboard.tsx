@@ -193,58 +193,7 @@ const AdminDashboard = () => {
     }
   };
 
-  const handleCertifyToggle = (bookingId: string, checked: boolean) => {
-    setCertifyingBookings(prev => {
-      const next = new Set(prev);
-      if (checked) {
-        next.add(bookingId);
-        setCertDeliveryMode(prev => ({ ...prev, [bookingId]: 'now' }));
-      } else {
-        next.delete(bookingId);
-      }
-      return next;
-    });
-  };
 
-  const handleSendCertificate = async (booking: BookingWithEvaluation) => {
-    if (!booking.evaluation || !activeInterview) return;
-    
-    const mode = certDeliveryMode[booking.id] || 'now';
-    const sendNow = mode === 'now';
-
-    setSendingCerts(prev => new Set(prev).add(booking.id));
-
-    await generateAndSendCertificate(
-      booking.id,
-      booking.student_name,
-      activeInterview.title,
-      activeInterview.interview_date,
-      booking.evaluation.award,
-      booking.evaluation.total_score,
-      {
-        communication_skills: booking.evaluation.communication_skills,
-        technical_knowledge: booking.evaluation.technical_knowledge,
-        problem_solving: booking.evaluation.problem_solving,
-        attitude_behavior: booking.evaluation.attitude_behavior,
-        confidence_body_language: booking.evaluation.confidence_body_language,
-      },
-      sendNow
-    );
-
-    setSendingCerts(prev => {
-      const next = new Set(prev);
-      next.delete(booking.id);
-      return next;
-    });
-    
-    setCertifyingBookings(prev => {
-      const next = new Set(prev);
-      next.delete(booking.id);
-      return next;
-    });
-
-    refetchBookings();
-  };
 
   const handleExport = () => {
     if (activeInterview) {
