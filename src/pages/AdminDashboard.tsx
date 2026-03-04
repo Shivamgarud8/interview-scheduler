@@ -2,17 +2,15 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Plus, Download, RefreshCw, Trash2, Calendar, Clock, Users, 
-  AlertTriangle, Check, Award, Briefcase, Send, Timer
+  AlertTriangle, Check, Award, Briefcase, Send, Timer, X
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import Footer from '@/components/Footer';
@@ -20,7 +18,7 @@ import StatCard from '@/components/StatCard';
 import { useAuth } from '@/hooks/useAuth';
 
 import { useInterviews, useSlots, useBookings } from '@/hooks/useInterviews';
-import { updateBookingStatus, saveEvaluation, exportToExcel, generateAndSendCertificate } from '@/lib/booking-actions';
+import { updateBookingStatus, saveEvaluation, exportToExcel, generateAndSendCertificate, sendAllCertificatesNow, scheduleAllCertificates } from '@/lib/booking-actions';
 import { toast } from '@/hooks/use-toast';
 import type { InterviewFormData, BookingWithEvaluation, EvaluationFormData, AwardType } from '@/types/database';
 import { AWARD_LABELS, SKILL_LABELS } from '@/types/database';
@@ -37,7 +35,7 @@ const AdminDashboard = () => {
     }
   }, [user, isAdmin, adminStatus, authLoading, navigate]);
 
-  const { interviews, activeInterview, isLoading: interviewLoading, createInterview, selectInterview, resetAll, refetch: refetchInterviews } = useInterviews();
+  const { interviews, activeInterview, isLoading: interviewLoading, createInterview, selectInterview, deleteInterview, resetAll, refetch: refetchInterviews } = useInterviews();
   const { slots, refetch: refetchSlots } = useSlots(activeInterview?.id || null);
   const { bookings, refetch: refetchBookings } = useBookings(activeInterview?.id || null);
 
@@ -47,8 +45,11 @@ const AdminDashboard = () => {
   const [selectedBooking, setSelectedBooking] = useState<BookingWithEvaluation | null>(null);
   const [resetCountdown, setResetCountdown] = useState(10);
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
-  const [certifyingBookings, setCertifyingBookings] = useState<Set<string>>(new Set());
-  const [certDeliveryMode, setCertDeliveryMode] = useState<Record<string, 'now' | 'schedule'>>({});
+  const [deleteCountdown, setDeleteCountdown] = useState(5);
+  const [deleteInterviewId, setDeleteInterviewId] = useState<string | null>(null);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isBulkSending, setIsBulkSending] = useState(false);
+  const [isBulkScheduling, setIsBulkScheduling] = useState(false);
   const [sendingCerts, setSendingCerts] = useState<Set<string>>(new Set());
   
   const [formData, setFormData] = useState<InterviewFormData>({
@@ -95,6 +96,23 @@ const AdminDashboard = () => {
       return () => clearInterval(timer);
     }
   }, [isResetDialogOpen]);
+
+  // Delete interview countdown timer
+  useEffect(() => {
+    if (isDeleteDialogOpen) {
+      setDeleteCountdown(5);
+      const timer = setInterval(() => {
+        setDeleteCountdown((prev) => {
+          if (prev <= 1) {
+            clearInterval(timer);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+      return () => clearInterval(timer);
+    }
+  }, [isDeleteDialogOpen]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value, type } = e.target;
@@ -175,58 +193,7 @@ const AdminDashboard = () => {
     }
   };
 
-  const handleCertifyToggle = (bookingId: string, checked: boolean) => {
-    setCertifyingBookings(prev => {
-      const next = new Set(prev);
-      if (checked) {
-        next.add(bookingId);
-        setCertDeliveryMode(prev => ({ ...prev, [bookingId]: 'now' }));
-      } else {
-        next.delete(bookingId);
-      }
-      return next;
-    });
-  };
 
-  const handleSendCertificate = async (booking: BookingWithEvaluation) => {
-    if (!booking.evaluation || !activeInterview) return;
-    
-    const mode = certDeliveryMode[booking.id] || 'now';
-    const sendNow = mode === 'now';
-
-    setSendingCerts(prev => new Set(prev).add(booking.id));
-
-    await generateAndSendCertificate(
-      booking.id,
-      booking.student_name,
-      activeInterview.title,
-      activeInterview.interview_date,
-      booking.evaluation.award,
-      booking.evaluation.total_score,
-      {
-        communication_skills: booking.evaluation.communication_skills,
-        technical_knowledge: booking.evaluation.technical_knowledge,
-        problem_solving: booking.evaluation.problem_solving,
-        attitude_behavior: booking.evaluation.attitude_behavior,
-        confidence_body_language: booking.evaluation.confidence_body_language,
-      },
-      sendNow
-    );
-
-    setSendingCerts(prev => {
-      const next = new Set(prev);
-      next.delete(booking.id);
-      return next;
-    });
-    
-    setCertifyingBookings(prev => {
-      const next = new Set(prev);
-      next.delete(booking.id);
-      return next;
-    });
-
-    refetchBookings();
-  };
 
   const handleExport = () => {
     if (activeInterview) {
@@ -239,6 +206,77 @@ const AdminDashboard = () => {
     if (success) {
       setIsResetDialogOpen(false);
     }
+  };
+
+  const handleDeleteInterview = async () => {
+    if (!deleteInterviewId) return;
+    await deleteInterview(deleteInterviewId);
+    setIsDeleteDialogOpen(false);
+    setDeleteInterviewId(null);
+  };
+
+  const handleBulkSendNow = async () => {
+    if (!activeInterview) return;
+    setIsBulkSending(true);
+    await sendAllCertificatesNow(activeInterview.id, activeInterview.title, activeInterview.interview_date);
+    setIsBulkSending(false);
+    refetchBookings();
+  };
+
+  const handleBulkSchedule = async () => {
+    if (!activeInterview) return;
+    setIsBulkScheduling(true);
+    await scheduleAllCertificates(activeInterview.id, activeInterview.title, activeInterview.interview_date);
+    setIsBulkScheduling(false);
+    refetchBookings();
+  };
+
+  const handleQuickSend = async (booking: BookingWithEvaluation) => {
+    if (!booking.evaluation || !activeInterview) return;
+    setSendingCerts(prev => new Set(prev).add(booking.id));
+    await generateAndSendCertificate(
+      booking.id, booking.student_name, activeInterview.title, activeInterview.interview_date,
+      booking.evaluation.award, booking.evaluation.total_score,
+      {
+        communication_skills: booking.evaluation.communication_skills,
+        technical_knowledge: booking.evaluation.technical_knowledge,
+        problem_solving: booking.evaluation.problem_solving,
+        attitude_behavior: booking.evaluation.attitude_behavior,
+        confidence_body_language: booking.evaluation.confidence_body_language,
+      },
+      true
+    );
+    setSendingCerts(prev => { const n = new Set(prev); n.delete(booking.id); return n; });
+    refetchBookings();
+  };
+
+  const handleQuickSchedule = async (booking: BookingWithEvaluation) => {
+    if (!booking.evaluation || !activeInterview) return;
+    setSendingCerts(prev => new Set(prev).add(booking.id));
+    await generateAndSendCertificate(
+      booking.id, booking.student_name, activeInterview.title, activeInterview.interview_date,
+      booking.evaluation.award, booking.evaluation.total_score,
+      {
+        communication_skills: booking.evaluation.communication_skills,
+        technical_knowledge: booking.evaluation.technical_knowledge,
+        problem_solving: booking.evaluation.problem_solving,
+        attitude_behavior: booking.evaluation.attitude_behavior,
+        confidence_body_language: booking.evaluation.confidence_body_language,
+      },
+      false
+    );
+    // Mark as scheduled
+    const { supabase } = await import('@/integrations/supabase/client');
+    const now = new Date();
+    const istOffset = 5.5 * 60 * 60 * 1000;
+    const istNow = new Date(now.getTime() + istOffset);
+    let scheduledTime = new Date(istNow);
+    scheduledTime.setHours(19, 0, 0, 0);
+    if (istNow >= scheduledTime) scheduledTime.setDate(scheduledTime.getDate() + 1);
+    const scheduledUtc = new Date(scheduledTime.getTime() - istOffset);
+    await supabase.from('certifications').update({ is_scheduled: true, scheduled_time: scheduledUtc.toISOString() } as any).eq('booking_id', booking.id);
+    setSendingCerts(prev => { const n = new Set(prev); n.delete(booking.id); return n; });
+    refetchBookings();
   };
 
   const totalScore = 
@@ -409,10 +447,25 @@ const AdminDashboard = () => {
                         <Badge variant="default" className="text-xs">Active</Badge>
                       )}
                     </div>
-                    <div className="flex gap-3 mt-3 text-xs text-muted-foreground">
-                      <span>{interview.panels} Panels</span>
-                      <span>{interview.slot_duration} min slots</span>
-                      <span>{interview.total_slots} total</span>
+                    <div className="flex items-center gap-3 mt-3 justify-between">
+                      <div className="flex gap-3 text-xs text-muted-foreground">
+                        <span>{interview.panels} Panels</span>
+                        <span>{interview.slot_duration} min slots</span>
+                        <span>{interview.total_slots} total</span>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeleteInterviewId(interview.id);
+                          setIsDeleteDialogOpen(true);
+                        }}
+                      >
+                        <X className="h-3 w-3 mr-1" />
+                        Delete
+                      </Button>
                     </div>
                   </CardContent>
                 </Card>
@@ -455,6 +508,28 @@ const AdminDashboard = () => {
                   <span className="font-medium">{activeInterview.slot_duration} min</span>
                 </div>
               </div>
+              <div className="flex flex-wrap gap-2 mt-4">
+                <Button
+                  size="sm"
+                  variant="default"
+                  className="gap-1"
+                  disabled={isBulkSending}
+                  onClick={handleBulkSendNow}
+                >
+                  {isBulkSending ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Send className="h-3 w-3" />}
+                  Send All Certificates Now
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-1"
+                  disabled={isBulkScheduling}
+                  onClick={handleBulkSchedule}
+                >
+                  {isBulkScheduling ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Timer className="h-3 w-3" />}
+                  Schedule All for 7 PM
+                </Button>
+              </div>
             </CardContent>
           </Card>
         )}
@@ -493,10 +568,8 @@ const AdminDashboard = () => {
                   bookings.map((booking, index) => {
                     const isCertified = booking.certification?.is_sent;
                     const hasCertUrl = !!booking.certification?.certificate_url;
-                    const isChecked = certifyingBookings.has(booking.id);
                     const isSending = sendingCerts.has(booking.id);
                     const canCertify = booking.status === 'done' && booking.evaluation;
-                    const deliveryMode = certDeliveryMode[booking.id] || 'now';
 
                     return (
                       <TableRow key={booking.id}>
@@ -549,50 +622,34 @@ const AdminDashboard = () => {
                           ) : hasCertUrl ? (
                             <Badge variant="secondary" className="text-xs">⏰ Scheduled</Badge>
                           ) : canCertify ? (
-                            <Checkbox
-                              checked={isChecked}
-                              onCheckedChange={(checked) => handleCertifyToggle(booking.id, !!checked)}
-                            />
+                            <div className="flex items-center justify-center gap-1">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 w-7 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
+                                disabled={isSending}
+                                onClick={() => handleQuickSend(booking)}
+                                title="Send Now"
+                              >
+                                {isSending ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 w-7 p-0 text-amber-600 hover:text-amber-700 hover:bg-amber-50"
+                                disabled={isSending}
+                                onClick={() => handleQuickSchedule(booking)}
+                                title="Schedule for 7 PM"
+                              >
+                                <Timer className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
                           ) : (
                             <span className="text-muted-foreground text-xs">—</span>
                           )}
                         </TableCell>
                         <TableCell>
-                          {isChecked && canCertify && (
-                            <div className="flex items-center gap-2">
-                              <RadioGroup
-                                value={deliveryMode}
-                                onValueChange={(val: string) => setCertDeliveryMode(prev => ({ ...prev, [booking.id]: val as 'now' | 'schedule' }))}
-                                className="flex gap-2"
-                              >
-                                <div className="flex items-center gap-1">
-                                  <RadioGroupItem value="now" id={`now-${booking.id}`} />
-                                  <Label htmlFor={`now-${booking.id}`} className="text-xs cursor-pointer">Now</Label>
-                                </div>
-                                <div className="flex items-center gap-1">
-                                  <RadioGroupItem value="schedule" id={`sched-${booking.id}`} />
-                                  <Label htmlFor={`sched-${booking.id}`} className="text-xs cursor-pointer">7 PM</Label>
-                                </div>
-                              </RadioGroup>
-                              <Button
-                                size="sm"
-                                variant="default"
-                                className="h-7 text-xs gap-1"
-                                disabled={isSending}
-                                onClick={() => handleSendCertificate(booking)}
-                              >
-                                {isSending ? (
-                                  <RefreshCw className="h-3 w-3 animate-spin" />
-                                ) : deliveryMode === 'now' ? (
-                                  <Send className="h-3 w-3" />
-                                ) : (
-                                  <Timer className="h-3 w-3" />
-                                )}
-                                {isSending ? '...' : deliveryMode === 'now' ? 'Send' : 'Schedule'}
-                              </Button>
-                            </div>
-                          )}
-                          {isCertified && hasCertUrl && (
+                          {(isCertified || hasCertUrl) && (
                             <a
                               href={booking.certification?.certificate_url || '#'}
                               target="_blank"
@@ -684,6 +741,27 @@ const AdminDashboard = () => {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Delete Interview Dialog */}
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-destructive" />
+              Delete This Interview?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently remove this interview and all its candidates, slots, evaluations, and certificates. Other interviews will not be affected.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setDeleteInterviewId(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteInterview} disabled={deleteCountdown > 0} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              {deleteCountdown > 0 ? `Deleting in ${deleteCountdown}s...` : 'Yes, Delete Interview'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

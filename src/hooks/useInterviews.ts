@@ -95,6 +95,31 @@ export const useInterviews = () => {
     setActiveInterview(interview);
   };
 
+  const deleteInterview = async (interviewId: string) => {
+    // Delete in order: certifications → evaluations → bookings → slots → interview
+    const { data: interviewBookings } = await supabase
+      .from('bookings')
+      .select('id')
+      .eq('interview_id', interviewId) as { data: { id: string }[] | null };
+
+    if (interviewBookings?.length) {
+      const bookingIds = interviewBookings.map(b => b.id);
+      await supabase.from('certifications').delete().in('booking_id', bookingIds);
+      await supabase.from('evaluations').delete().in('booking_id', bookingIds);
+    }
+
+    await supabase.from('bookings').delete().eq('interview_id', interviewId);
+    await supabase.from('slots').delete().eq('interview_id', interviewId);
+    await supabase.from('interviews').delete().eq('id', interviewId);
+
+    await fetchInterviews();
+    toast({
+      title: 'Interview Deleted',
+      description: 'The interview and all related data have been removed.',
+    });
+    return true;
+  };
+
   const resetAll = async () => {
     const { error: bookingsError } = await supabase.from('bookings').delete().neq('id', '00000000-0000-0000-0000-000000000000');
     const { error: slotsError } = await supabase.from('slots').delete().neq('id', '00000000-0000-0000-0000-000000000000');
@@ -123,6 +148,7 @@ export const useInterviews = () => {
     isLoading,
     createInterview,
     selectInterview,
+    deleteInterview,
     resetAll,
     refetch: fetchInterviews,
   };

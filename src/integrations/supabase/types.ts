@@ -80,7 +80,9 @@ export type Database = {
           certificate_url: string | null
           created_at: string
           id: string
+          is_scheduled: boolean
           is_sent: boolean
+          scheduled_time: string | null
           sent_at: string | null
         }
         Insert: {
@@ -88,7 +90,9 @@ export type Database = {
           certificate_url?: string | null
           created_at?: string
           id?: string
+          is_scheduled?: boolean
           is_sent?: boolean
+          scheduled_time?: string | null
           sent_at?: string | null
         }
         Update: {
@@ -96,7 +100,9 @@ export type Database = {
           certificate_url?: string | null
           created_at?: string
           id?: string
+          is_scheduled?: boolean
           is_sent?: boolean
+          scheduled_time?: string | null
           sent_at?: string | null
         }
         Relationships: [
