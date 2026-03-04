@@ -263,6 +263,77 @@ const AdminDashboard = () => {
     }
   };
 
+  const handleDeleteInterview = async () => {
+    if (!deleteInterviewId) return;
+    await deleteInterview(deleteInterviewId);
+    setIsDeleteDialogOpen(false);
+    setDeleteInterviewId(null);
+  };
+
+  const handleBulkSendNow = async () => {
+    if (!activeInterview) return;
+    setIsBulkSending(true);
+    await sendAllCertificatesNow(activeInterview.id, activeInterview.title, activeInterview.interview_date);
+    setIsBulkSending(false);
+    refetchBookings();
+  };
+
+  const handleBulkSchedule = async () => {
+    if (!activeInterview) return;
+    setIsBulkScheduling(true);
+    await scheduleAllCertificates(activeInterview.id, activeInterview.title, activeInterview.interview_date);
+    setIsBulkScheduling(false);
+    refetchBookings();
+  };
+
+  const handleQuickSend = async (booking: BookingWithEvaluation) => {
+    if (!booking.evaluation || !activeInterview) return;
+    setSendingCerts(prev => new Set(prev).add(booking.id));
+    await generateAndSendCertificate(
+      booking.id, booking.student_name, activeInterview.title, activeInterview.interview_date,
+      booking.evaluation.award, booking.evaluation.total_score,
+      {
+        communication_skills: booking.evaluation.communication_skills,
+        technical_knowledge: booking.evaluation.technical_knowledge,
+        problem_solving: booking.evaluation.problem_solving,
+        attitude_behavior: booking.evaluation.attitude_behavior,
+        confidence_body_language: booking.evaluation.confidence_body_language,
+      },
+      true
+    );
+    setSendingCerts(prev => { const n = new Set(prev); n.delete(booking.id); return n; });
+    refetchBookings();
+  };
+
+  const handleQuickSchedule = async (booking: BookingWithEvaluation) => {
+    if (!booking.evaluation || !activeInterview) return;
+    setSendingCerts(prev => new Set(prev).add(booking.id));
+    await generateAndSendCertificate(
+      booking.id, booking.student_name, activeInterview.title, activeInterview.interview_date,
+      booking.evaluation.award, booking.evaluation.total_score,
+      {
+        communication_skills: booking.evaluation.communication_skills,
+        technical_knowledge: booking.evaluation.technical_knowledge,
+        problem_solving: booking.evaluation.problem_solving,
+        attitude_behavior: booking.evaluation.attitude_behavior,
+        confidence_body_language: booking.evaluation.confidence_body_language,
+      },
+      false
+    );
+    // Mark as scheduled
+    const { supabase } = await import('@/integrations/supabase/client');
+    const now = new Date();
+    const istOffset = 5.5 * 60 * 60 * 1000;
+    const istNow = new Date(now.getTime() + istOffset);
+    let scheduledTime = new Date(istNow);
+    scheduledTime.setHours(19, 0, 0, 0);
+    if (istNow >= scheduledTime) scheduledTime.setDate(scheduledTime.getDate() + 1);
+    const scheduledUtc = new Date(scheduledTime.getTime() - istOffset);
+    await supabase.from('certifications').update({ is_scheduled: true, scheduled_time: scheduledUtc.toISOString() } as any).eq('booking_id', booking.id);
+    setSendingCerts(prev => { const n = new Set(prev); n.delete(booking.id); return n; });
+    refetchBookings();
+  };
+
   const totalScore = 
     evaluationData.communication_skills +
     evaluationData.technical_knowledge +
