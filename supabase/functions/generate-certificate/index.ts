@@ -21,6 +21,7 @@ interface CertificateRequest {
   attitude_behavior: number;
   confidence_body_language: number;
   send_email: boolean;
+  feedback?: string;
 }
 
 function drawSeal(page: any, cx: number, cy: number, radius: number, colors: any) {
