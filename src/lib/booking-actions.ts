@@ -692,6 +692,7 @@ export const scheduleAllCertificates = async (
         problem_solving: eval_.problem_solving,
         attitude_behavior: eval_.attitude_behavior,
         confidence_body_language: eval_.confidence_body_language,
+        feedback: eval_.feedback || undefined,
       },
       false
     );
