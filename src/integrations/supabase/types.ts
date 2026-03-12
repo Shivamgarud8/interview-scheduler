@@ -333,7 +333,7 @@ export type Database = {
       admin_status: "pending" | "approved" | "rejected"
       app_role: "admin" | "user"
       award_type: "excellent" | "very_good" | "good" | "average" | "poor"
-      booking_status: "pending" | "done"
+      booking_status: "pending" | "done" | "absent"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -464,7 +464,7 @@ export const Constants = {
       admin_status: ["pending", "approved", "rejected"],
       app_role: ["admin", "user"],
       award_type: ["excellent", "very_good", "good", "average", "poor"],
-      booking_status: ["pending", "done"],
+      booking_status: ["pending", "done", "absent"],
     },
   },
 } as const
