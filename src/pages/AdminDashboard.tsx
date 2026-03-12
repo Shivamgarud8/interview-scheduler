@@ -90,6 +90,7 @@ const AdminDashboard = () => {
     problem_solving: 3,
     attitude_behavior: 3,
     confidence_body_language: 3,
+    feedback: '',
   });
 
   // Auto-refresh every 5 seconds
@@ -165,9 +166,10 @@ const AdminDashboard = () => {
           problem_solving: booking.evaluation.problem_solving,
           attitude_behavior: booking.evaluation.attitude_behavior,
           confidence_body_language: booking.evaluation.confidence_body_language,
+          feedback: booking.evaluation.feedback || '',
         });
       } else {
-        setEvaluationData({ award: 'good', communication_skills: 3, technical_knowledge: 3, problem_solving: 3, attitude_behavior: 3, confidence_body_language: 3 });
+        setEvaluationData({ award: 'good', communication_skills: 3, technical_knowledge: 3, problem_solving: 3, attitude_behavior: 3, confidence_body_language: 3, feedback: '' });
       }
       setIsEvaluationOpen(true);
     } else {
@@ -871,6 +873,17 @@ const AdminDashboard = () => {
             <div className="p-4 rounded-lg bg-primary/10 text-center">
               <p className="text-sm text-muted-foreground">Total Score</p>
               <p className="text-3xl font-bold text-primary">{totalScore}/25</p>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Feedback / Remarks <span className="text-muted-foreground text-xs">(Optional)</span></Label>
+              <textarea
+                className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                placeholder="Optional feedback for the student (will be sent via email)"
+                value={evaluationData.feedback}
+                onChange={(e) => setEvaluationData(prev => ({ ...prev, feedback: e.target.value }))}
+                rows={3}
+              />
             </div>
           </div>
 

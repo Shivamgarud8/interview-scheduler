@@ -22,6 +22,7 @@ interface EmailRequest {
     new_slot?: string;
     old_time?: string;
     new_time?: string;
+    feedback?: string;
   };
 }
 
@@ -106,6 +107,11 @@ const createCertificateEmail = (data: EmailRequest["data"]): string => {
         <p><strong>Interview:</strong> ${data.interview_title || 'TBD'}</p>
         <p><strong>Date:</strong> ${data.interview_date || 'TBD'}</p>
       </div>
+      ${data.feedback ? `
+      <div style="background: #f0fdf4; border-left: 4px solid #22c55e; padding: 20px; margin: 20px 0;">
+        <p style="font-weight: bold; color: #166534;">Interviewer's Feedback</p>
+        <p style="color: #333; white-space: pre-wrap;">${data.feedback}</p>
+      </div>` : ''}
       <p style="color: #64748b; margin-top: 30px;">Kind Regards,<br><strong>Fortune Cloud Management</strong></p>
     </div>
   </div>

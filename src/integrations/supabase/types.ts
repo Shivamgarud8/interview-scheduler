@@ -124,6 +124,7 @@ export type Database = {
           confidence_body_language: number
           evaluated_at: string
           evaluated_by: string | null
+          feedback: string | null
           id: string
           problem_solving: number
           technical_knowledge: number
@@ -137,6 +138,7 @@ export type Database = {
           confidence_body_language: number
           evaluated_at?: string
           evaluated_by?: string | null
+          feedback?: string | null
           id?: string
           problem_solving: number
           technical_knowledge: number
@@ -150,6 +152,7 @@ export type Database = {
           confidence_body_language?: number
           evaluated_at?: string
           evaluated_by?: string | null
+          feedback?: string | null
           id?: string
           problem_solving?: number
           technical_knowledge?: number

@@ -76,6 +76,7 @@ export interface Evaluation {
   total_score: number;
   evaluated_by: string | null;
   evaluated_at: string;
+  feedback: string | null;
 }
 
 export interface Certification {
@@ -124,6 +125,7 @@ export interface EvaluationFormData {
   problem_solving: number;
   attitude_behavior: number;
   confidence_body_language: number;
+  feedback: string;
 }
 
 export const AWARD_LABELS: Record<AwardType, string> = {
