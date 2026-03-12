@@ -22,6 +22,7 @@ interface EmailRequest {
     new_slot?: string;
     old_time?: string;
     new_time?: string;
+    feedback?: string;
   };
 }
 
