@@ -166,9 +166,10 @@ const AdminDashboard = () => {
           problem_solving: booking.evaluation.problem_solving,
           attitude_behavior: booking.evaluation.attitude_behavior,
           confidence_body_language: booking.evaluation.confidence_body_language,
+          feedback: booking.evaluation.feedback || '',
         });
       } else {
-        setEvaluationData({ award: 'good', communication_skills: 3, technical_knowledge: 3, problem_solving: 3, attitude_behavior: 3, confidence_body_language: 3 });
+        setEvaluationData({ award: 'good', communication_skills: 3, technical_knowledge: 3, problem_solving: 3, attitude_behavior: 3, confidence_body_language: 3, feedback: '' });
       }
       setIsEvaluationOpen(true);
     } else {
