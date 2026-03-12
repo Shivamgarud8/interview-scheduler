@@ -1,5 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
-import type { BookingFormData, Slot, EvaluationFormData, Interview } from '@/types/database';
+import type { BookingFormData, Slot, EvaluationFormData, Interview, BookingWithEvaluation, SlotChange } from '@/types/database';
 import { toast } from '@/hooks/use-toast';
 import * as XLSX from 'xlsx';
 
@@ -7,7 +7,7 @@ import * as XLSX from 'xlsx';
 const sendEmail = async (
   to: string,
   subject: string,
-  type: 'booking_confirmation' | 'walkin_confirmation' | 'certificate',
+  type: 'booking_confirmation' | 'walkin_confirmation' | 'certificate' | 'absent_notification' | 'slot_rearranged',
   data: Record<string, any>
 ) => {
   try {
@@ -66,7 +66,6 @@ export const bookSlot = async (
     return false;
   }
 
-  // Send confirmation email (async, don't block)
   sendEmail(
     formData.student_email.trim().toLowerCase(),
     `Interview Slot Confirmation – ${interview?.title || 'Interview'}`,
@@ -152,7 +151,7 @@ export const bookWalkin = async (
 
 export const updateBookingStatus = async (
   bookingId: string,
-  status: 'pending' | 'done'
+  status: 'pending' | 'done' | 'absent'
 ): Promise<boolean> => {
   const { error } = await supabase
     .from('bookings')
@@ -164,6 +163,261 @@ export const updateBookingStatus = async (
     toast({ title: 'Error', description: 'Failed to update status', variant: 'destructive' });
     return false;
   }
+  return true;
+};
+
+export const markAsAbsent = async (
+  booking: BookingWithEvaluation,
+  interview: Interview
+): Promise<boolean> => {
+  // 1. Update booking status to absent
+  const { error: statusError } = await supabase
+    .from('bookings')
+    .update({ status: 'absent' } as any)
+    .eq('id', booking.id);
+
+  if (statusError) {
+    console.error('Absent status update error:', statusError);
+    toast({ title: 'Error', description: 'Failed to mark as absent', variant: 'destructive' });
+    return false;
+  }
+
+  // 2. Free up the slot
+  if (booking.slot_id) {
+    await supabase
+      .from('slots')
+      .update({ is_booked: false } as any)
+      .eq('id', booking.slot_id);
+  }
+
+  // 3. Remove the slot association from booking
+  await supabase
+    .from('bookings')
+    .update({ slot_id: null } as any)
+    .eq('id', booking.id);
+
+  // 4. Delete any evaluation and certification for this booking
+  await supabase.from('evaluations').delete().eq('booking_id', booking.id);
+  await supabase.from('certifications').delete().eq('booking_id', booking.id);
+
+  // 5. Send absent notification email
+  sendEmail(
+    booking.student_email,
+    `Interview Absence Notice – ${interview.title}`,
+    'absent_notification',
+    {
+      student_name: booking.student_name,
+      slot: `${booking.group_number}${booking.panel}`,
+      time: booking.slot?.time_slot || '',
+      interview_title: interview.title,
+      interview_date: interview.interview_date,
+    }
+  );
+
+  toast({
+    title: 'Marked as Absent',
+    description: `${booking.student_name} has been marked absent. Slot freed.`,
+  });
+
+  return true;
+};
+
+// Calculate what auto-arrange would do (preview)
+export const calculateAutoArrange = async (
+  interviewId: string,
+  bookings: BookingWithEvaluation[],
+  slots: Slot[]
+): Promise<SlotChange[]> => {
+  // Get all empty (unbooked) slots ordered by group_number then panel
+  const emptySlots = slots
+    .filter(s => !s.is_booked)
+    .sort((a, b) => a.group_number - b.group_number || a.panel.localeCompare(b.panel));
+
+  if (emptySlots.length === 0) return [];
+
+  // Get all pending bookings that come AFTER the first empty slot
+  const firstEmpty = emptySlots[0];
+  const firstEmptyIndex = slots.findIndex(s => s.id === firstEmpty.id);
+
+  // Get pending bookings that are in slots after the first empty slot
+  const pendingBookings = bookings
+    .filter(b => b.status === 'pending' && b.slot_id)
+    .filter(b => {
+      const slotIdx = slots.findIndex(s => s.id === b.slot_id);
+      return slotIdx > firstEmptyIndex;
+    })
+    .sort((a, b) => {
+      const aIdx = slots.findIndex(s => s.id === a.slot_id);
+      const bIdx = slots.findIndex(s => s.id === b.slot_id);
+      return aIdx - bIdx;
+    });
+
+  if (pendingBookings.length === 0) return [];
+
+  const changes: SlotChange[] = [];
+  let availableEmptySlots = [...emptySlots];
+
+  for (const booking of pendingBookings) {
+    if (availableEmptySlots.length === 0) break;
+
+    const currentSlot = slots.find(s => s.id === booking.slot_id);
+    if (!currentSlot) continue;
+
+    // Only move up (to earlier slot)
+    const targetSlot = availableEmptySlots[0];
+    const targetIdx = slots.findIndex(s => s.id === targetSlot.id);
+    const currentIdx = slots.findIndex(s => s.id === currentSlot.id);
+
+    if (targetIdx >= currentIdx) continue; // Don't move down
+
+    changes.push({
+      bookingId: booking.id,
+      studentName: booking.student_name,
+      studentEmail: booking.student_email,
+      oldSlotLabel: `${currentSlot.group_number}${currentSlot.panel}`,
+      newSlotLabel: `${targetSlot.group_number}${targetSlot.panel}`,
+      oldTime: currentSlot.time_slot,
+      newTime: targetSlot.time_slot,
+      newSlotId: targetSlot.id,
+      newGroupNumber: targetSlot.group_number,
+      newPanel: targetSlot.panel,
+    });
+
+    // Remove the used empty slot, add the freed current slot
+    availableEmptySlots.shift();
+    // The current slot becomes empty — add it in sorted order
+    const insertIdx = availableEmptySlots.findIndex(
+      s => (s.group_number > currentSlot.group_number) ||
+        (s.group_number === currentSlot.group_number && s.panel > currentSlot.panel)
+    );
+    if (insertIdx === -1) {
+      availableEmptySlots.push(currentSlot);
+    } else {
+      availableEmptySlots.splice(insertIdx, 0, currentSlot);
+    }
+  }
+
+  return changes;
+};
+
+// Execute slot rearrangement (for both manual and auto)
+export const executeRearrangement = async (
+  changes: SlotChange[],
+  interview: Interview
+): Promise<boolean> => {
+  try {
+    for (const change of changes) {
+      // Free old slot (trigger handles this via booking update)
+      // Update booking to new slot
+      const { error } = await supabase
+        .from('bookings')
+        .update({
+          slot_id: change.newSlotId,
+          group_number: change.newGroupNumber,
+          panel: change.newPanel,
+        } as any)
+        .eq('id', change.bookingId);
+
+      if (error) {
+        console.error('Rearrangement error for', change.studentName, error);
+        continue;
+      }
+
+      // Mark new slot as booked
+      await supabase
+        .from('slots')
+        .update({ is_booked: true } as any)
+        .eq('id', change.newSlotId);
+
+      // Send rearrangement email
+      sendEmail(
+        change.studentEmail,
+        `Interview Slot Rearranged – ${interview.title}`,
+        'slot_rearranged',
+        {
+          student_name: change.studentName,
+          interview_title: interview.title,
+          interview_date: interview.interview_date,
+          old_slot: change.oldSlotLabel,
+          new_slot: change.newSlotLabel,
+          old_time: change.oldTime,
+          new_time: change.newTime,
+        }
+      );
+    }
+
+    toast({
+      title: 'Slots Rearranged ✅',
+      description: `${changes.length} candidate(s) moved. Email notifications sent.`,
+    });
+    return true;
+  } catch (err) {
+    console.error('Rearrangement error:', err);
+    toast({ title: 'Error', description: 'Failed to rearrange slots', variant: 'destructive' });
+    return false;
+  }
+};
+
+// Manual rearrange: move a single candidate to a specific empty slot
+export const manualRearrange = async (
+  booking: BookingWithEvaluation,
+  targetSlot: Slot,
+  interview: Interview
+): Promise<boolean> => {
+  const oldSlotLabel = `${booking.group_number}${booking.panel}`;
+  const oldTime = booking.slot?.time_slot || '';
+
+  // Free old slot
+  if (booking.slot_id) {
+    await supabase
+      .from('slots')
+      .update({ is_booked: false } as any)
+      .eq('id', booking.slot_id);
+  }
+
+  // Update booking
+  const { error } = await supabase
+    .from('bookings')
+    .update({
+      slot_id: targetSlot.id,
+      group_number: targetSlot.group_number,
+      panel: targetSlot.panel,
+    } as any)
+    .eq('id', booking.id);
+
+  if (error) {
+    console.error('Manual rearrangement error:', error);
+    toast({ title: 'Error', description: 'Failed to rearrange slot', variant: 'destructive' });
+    return false;
+  }
+
+  // Book new slot
+  await supabase
+    .from('slots')
+    .update({ is_booked: true } as any)
+    .eq('id', targetSlot.id);
+
+  // Send email
+  sendEmail(
+    booking.student_email,
+    `Interview Slot Rearranged – ${interview.title}`,
+    'slot_rearranged',
+    {
+      student_name: booking.student_name,
+      interview_title: interview.title,
+      interview_date: interview.interview_date,
+      old_slot: oldSlotLabel,
+      new_slot: `${targetSlot.group_number}${targetSlot.panel}`,
+      old_time: oldTime,
+      new_time: targetSlot.time_slot,
+    }
+  );
+
+  toast({
+    title: 'Slot Rearranged ✅',
+    description: `${booking.student_name} moved to ${targetSlot.group_number}${targetSlot.panel}.`,
+  });
+
   return true;
 };
 
@@ -241,7 +495,6 @@ export const exportToExcel = async (interviewId: string): Promise<void> => {
 
   const wb = XLSX.utils.book_new();
 
-  // Header info rows
   const headerData: any[][] = [
     [`Interview Title: ${interview?.title || ''}`],
     [`Date: ${interview?.interview_date || ''}`],
@@ -249,11 +502,10 @@ export const exportToExcel = async (interviewId: string): Promise<void> => {
     [`Total Students: ${bookings.length}`],
     [`Panels: ${interview?.panels || ''}`],
     [`Slot Duration: ${interview?.slot_duration || ''} Minutes`],
-    [], // blank row
+    [],
     ['#', 'Slot', 'Student Name', 'Email', 'Mobile', 'Award', 'Total Score', 'Status', 'Certified'],
   ];
 
-  // Data rows
   bookings.forEach((booking, index) => {
     const evaluation = Array.isArray(booking.evaluation) ? booking.evaluation[0] : booking.evaluation;
     const certification = Array.isArray(booking.certification) ? booking.certification[0] : booking.certification;
@@ -266,27 +518,18 @@ export const exportToExcel = async (interviewId: string): Promise<void> => {
       booking.student_phone,
       evaluation?.award ? evaluation.award.charAt(0).toUpperCase() + evaluation.award.slice(1).replace('_', ' ') : '',
       evaluation?.total_score ? `${evaluation.total_score} / 25` : '',
-      booking.status === 'done' ? 'Done' : 'Pending',
+      booking.status === 'done' ? 'Done' : booking.status === 'absent' ? 'Absent' : 'Pending',
       certification?.is_sent ? 'Yes' : 'No',
     ]);
   });
 
   const ws = XLSX.utils.aoa_to_sheet(headerData);
 
-  // Column widths
   ws['!cols'] = [
-    { wch: 5 },   // #
-    { wch: 8 },   // Slot
-    { wch: 25 },  // Name
-    { wch: 30 },  // Email
-    { wch: 15 },  // Mobile
-    { wch: 15 },  // Award
-    { wch: 12 },  // Score
-    { wch: 10 },  // Status
-    { wch: 10 },  // Certified
+    { wch: 5 }, { wch: 8 }, { wch: 25 }, { wch: 30 }, { wch: 15 },
+    { wch: 15 }, { wch: 12 }, { wch: 10 }, { wch: 10 },
   ];
 
-  // Merge header title across columns
   ws['!merges'] = [
     { s: { r: 0, c: 0 }, e: { r: 0, c: 8 } },
     { s: { r: 1, c: 0 }, e: { r: 1, c: 8 } },
@@ -360,10 +603,8 @@ export const generateAndSendCertificate = async (
   }
 };
 
-// Keep legacy function for backward compat
 export const sendCertificate = generateAndSendCertificate;
 
-// Bulk: Send all certificates now for an interview
 export const sendAllCertificatesNow = async (
   interviewId: string,
   interviewTitle: string,
@@ -405,7 +646,6 @@ export const sendAllCertificatesNow = async (
   return sent;
 };
 
-// Bulk: Schedule all certificates for 7 PM
 export const scheduleAllCertificates = async (
   interviewId: string,
   interviewTitle: string,
@@ -422,7 +662,6 @@ export const scheduleAllCertificates = async (
     return 0;
   }
 
-  // Calculate next 7 PM IST
   const now = new Date();
   const istOffset = 5.5 * 60 * 60 * 1000;
   const istNow = new Date(now.getTime() + istOffset);
@@ -431,7 +670,6 @@ export const scheduleAllCertificates = async (
   if (istNow >= scheduledTime) {
     scheduledTime.setDate(scheduledTime.getDate() + 1);
   }
-  // Convert back to UTC
   const scheduledUtc = new Date(scheduledTime.getTime() - istOffset);
 
   let scheduled = 0;
@@ -440,7 +678,6 @@ export const scheduleAllCertificates = async (
     const cert = Array.isArray(booking.certification) ? booking.certification[0] : booking.certification;
     if (!eval_ || cert?.is_sent) continue;
 
-    // Generate certificate but don't send
     const success = await generateAndSendCertificate(
       booking.id, booking.student_name, interviewTitle, interviewDate,
       eval_.award, eval_.total_score,
@@ -454,7 +691,6 @@ export const scheduleAllCertificates = async (
       false
     );
     if (success) {
-      // Mark as scheduled
       await supabase
         .from('certifications')
         .update({ is_scheduled: true, scheduled_time: scheduledUtc.toISOString() } as any)
