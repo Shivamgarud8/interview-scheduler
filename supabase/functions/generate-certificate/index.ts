@@ -21,6 +21,7 @@ interface CertificateRequest {
   attitude_behavior: number;
   confidence_body_language: number;
   send_email: boolean;
+  feedback?: string;
 }
 
 function drawSeal(page: any, cx: number, cy: number, radius: number, colors: any) {
@@ -384,6 +385,12 @@ const handler = async (req: Request): Promise<Response> => {
         <p style="margin-top: 0;"><strong>Award:</strong> ${awardLabel}</p>
         <p><strong>Total Score:</strong> ${data.total_score} / 25</p>
       </div>
+
+      ${data.feedback ? `
+      <div style="background: #f0fdf4; border-left: 4px solid #22c55e; padding: 20px; margin: 20px 0; border-radius: 0 8px 8px 0;">
+        <p style="font-weight: bold; color: #166534; margin-top: 0;">Interview Evaluation Feedback</p>
+        <p style="color: #333; white-space: pre-wrap; margin: 0;">${data.feedback}</p>
+      </div>` : ''}
 
       <p>Your participation certificate can be accessed here:</p>
       <p style="text-align: center;"><a href="${certificateUrl}" style="display: inline-block; padding: 14px 28px; background: linear-gradient(135deg, #1a1f47, #2d3566); color: #c9a626; text-decoration: none; border-radius: 8px; font-weight: bold; border: 1px solid #c9a626;">📄 Download Certificate</a></p>
