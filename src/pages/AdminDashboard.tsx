@@ -90,6 +90,7 @@ const AdminDashboard = () => {
     problem_solving: 3,
     attitude_behavior: 3,
     confidence_body_language: 3,
+    feedback: '',
   });
 
   // Auto-refresh every 5 seconds
