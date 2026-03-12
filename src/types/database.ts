@@ -125,6 +125,7 @@ export interface EvaluationFormData {
   problem_solving: number;
   attitude_behavior: number;
   confidence_body_language: number;
+  feedback: string;
 }
 
 export const AWARD_LABELS: Record<AwardType, string> = {

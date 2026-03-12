@@ -874,6 +874,17 @@ const AdminDashboard = () => {
               <p className="text-sm text-muted-foreground">Total Score</p>
               <p className="text-3xl font-bold text-primary">{totalScore}/25</p>
             </div>
+
+            <div className="space-y-2">
+              <Label>Feedback / Remarks <span className="text-muted-foreground text-xs">(Optional)</span></Label>
+              <textarea
+                className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                placeholder="Optional feedback for the student (will be sent via email)"
+                value={evaluationData.feedback}
+                onChange={(e) => setEvaluationData(prev => ({ ...prev, feedback: e.target.value }))}
+                rows={3}
+              />
+            </div>
           </div>
 
           <div className="flex gap-3">
