@@ -563,6 +563,7 @@ export const generateAndSendCertificate = async (
     problem_solving: number;
     attitude_behavior: number;
     confidence_body_language: number;
+    feedback?: string;
   },
   sendNow: boolean
 ): Promise<boolean> => {
@@ -581,6 +582,7 @@ export const generateAndSendCertificate = async (
         attitude_behavior: evaluation.attitude_behavior,
         confidence_body_language: evaluation.confidence_body_language,
         send_email: sendNow,
+        feedback: evaluation.feedback || null,
       },
     });
 
