@@ -250,6 +250,7 @@ const AdminDashboard = () => {
         problem_solving: booking.evaluation.problem_solving,
         attitude_behavior: booking.evaluation.attitude_behavior,
         confidence_body_language: booking.evaluation.confidence_body_language,
+        feedback: booking.evaluation.feedback || undefined,
       },
       true
     );
