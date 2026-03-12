@@ -2,13 +2,14 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Plus, Download, RefreshCw, Trash2, Calendar, Clock, Users, 
-  AlertTriangle, Check, Award, Briefcase, Send, Timer, X
+  AlertTriangle, Check, Award, Briefcase, Send, Timer, X,
+  UserX, ArrowRightLeft, Wand2, GripVertical, ArrowRight
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -18,10 +19,15 @@ import StatCard from '@/components/StatCard';
 import { useAuth } from '@/hooks/useAuth';
 
 import { useInterviews, useSlots, useBookings } from '@/hooks/useInterviews';
-import { updateBookingStatus, saveEvaluation, exportToExcel, generateAndSendCertificate, sendAllCertificatesNow, scheduleAllCertificates } from '@/lib/booking-actions';
+import { 
+  updateBookingStatus, saveEvaluation, exportToExcel, 
+  generateAndSendCertificate, sendAllCertificatesNow, scheduleAllCertificates,
+  markAsAbsent, calculateAutoArrange, executeRearrangement, manualRearrange
+} from '@/lib/booking-actions';
 import { toast } from '@/hooks/use-toast';
-import type { InterviewFormData, BookingWithEvaluation, EvaluationFormData, AwardType } from '@/types/database';
+import type { InterviewFormData, BookingWithEvaluation, EvaluationFormData, AwardType, Slot, SlotChange } from '@/types/database';
 import { AWARD_LABELS, SKILL_LABELS } from '@/types/database';
+import { cn } from '@/lib/utils';
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
@@ -52,6 +58,21 @@ const AdminDashboard = () => {
   const [isBulkScheduling, setIsBulkScheduling] = useState(false);
   const [sendingCerts, setSendingCerts] = useState<Set<string>>(new Set());
   
+  // Absent state
+  const [isAbsentConfirmOpen, setIsAbsentConfirmOpen] = useState(false);
+  const [absentBooking, setAbsentBooking] = useState<BookingWithEvaluation | null>(null);
+
+  // Rearrange state
+  const [isRearrangeMode, setIsRearrangeMode] = useState(false);
+  const [selectedCandidate, setSelectedCandidate] = useState<BookingWithEvaluation | null>(null);
+  const [isManualConfirmOpen, setIsManualConfirmOpen] = useState(false);
+  const [targetSlot, setTargetSlot] = useState<Slot | null>(null);
+
+  // Auto arrange state
+  const [isAutoArrangePreview, setIsAutoArrangePreview] = useState(false);
+  const [autoArrangeChanges, setAutoArrangeChanges] = useState<SlotChange[]>([]);
+  const [isAutoArranging, setIsAutoArranging] = useState(false);
+
   const [formData, setFormData] = useState<InterviewFormData>({
     title: '',
     interview_date: '',
@@ -86,10 +107,7 @@ const AdminDashboard = () => {
       setResetCountdown(10);
       const timer = setInterval(() => {
         setResetCountdown((prev) => {
-          if (prev <= 1) {
-            clearInterval(timer);
-            return 0;
-          }
+          if (prev <= 1) { clearInterval(timer); return 0; }
           return prev - 1;
         });
       }, 1000);
@@ -103,10 +121,7 @@ const AdminDashboard = () => {
       setDeleteCountdown(5);
       const timer = setInterval(() => {
         setDeleteCountdown((prev) => {
-          if (prev <= 1) {
-            clearInterval(timer);
-            return 0;
-          }
+          if (prev <= 1) { clearInterval(timer); return 0; }
           return prev - 1;
         });
       }, 1000);
@@ -124,33 +139,20 @@ const AdminDashboard = () => {
 
   const handleCreateInterview = async () => {
     if (!formData.title || !formData.interview_date) {
-      toast({
-        title: 'Missing Fields',
-        description: 'Please fill in all required fields.',
-        variant: 'destructive',
-      });
+      toast({ title: 'Missing Fields', description: 'Please fill in all required fields.', variant: 'destructive' });
       return;
     }
-    
     setIsCreating(true);
     const result = await createInterview(formData);
     setIsCreating(false);
-    
     if (result) {
       setIsCreateDialogOpen(false);
-      setFormData({
-        title: '',
-        interview_date: '',
-        start_time: '09:00',
-        end_time: '17:00',
-        slot_duration: 20,
-        break_duration: 5,
-        panels: 4,
-      });
+      setFormData({ title: '', interview_date: '', start_time: '09:00', end_time: '17:00', slot_duration: 20, break_duration: 5, panels: 4 });
     }
   };
 
   const handleStatusToggle = async (booking: BookingWithEvaluation) => {
+    if (booking.status === 'absent') return; // Can't toggle absent
     const newStatus = booking.status === 'pending' ? 'done' : 'pending';
     
     if (newStatus === 'done') {
@@ -165,14 +167,7 @@ const AdminDashboard = () => {
           confidence_body_language: booking.evaluation.confidence_body_language,
         });
       } else {
-        setEvaluationData({
-          award: 'good',
-          communication_skills: 3,
-          technical_knowledge: 3,
-          problem_solving: 3,
-          attitude_behavior: 3,
-          confidence_body_language: 3,
-        });
+        setEvaluationData({ award: 'good', communication_skills: 3, technical_knowledge: 3, problem_solving: 3, attitude_behavior: 3, confidence_body_language: 3 });
       }
       setIsEvaluationOpen(true);
     } else {
@@ -183,7 +178,6 @@ const AdminDashboard = () => {
 
   const handleSaveEvaluation = async () => {
     if (!selectedBooking) return;
-    
     const success = await saveEvaluation(selectedBooking.id, evaluationData);
     if (success) {
       await updateBookingStatus(selectedBooking.id, 'done');
@@ -193,19 +187,30 @@ const AdminDashboard = () => {
     }
   };
 
+  const handleMarkAbsent = (booking: BookingWithEvaluation) => {
+    setAbsentBooking(booking);
+    setIsAbsentConfirmOpen(true);
+    // Close evaluation dialog if open
+    setIsEvaluationOpen(false);
+    setSelectedBooking(null);
+  };
 
+  const confirmMarkAbsent = async () => {
+    if (!absentBooking || !activeInterview) return;
+    await markAsAbsent(absentBooking, activeInterview);
+    setIsAbsentConfirmOpen(false);
+    setAbsentBooking(null);
+    refetchBookings();
+    refetchSlots();
+  };
 
   const handleExport = () => {
-    if (activeInterview) {
-      exportToExcel(activeInterview.id);
-    }
+    if (activeInterview) exportToExcel(activeInterview.id);
   };
 
   const handleReset = async () => {
     const success = await resetAll();
-    if (success) {
-      setIsResetDialogOpen(false);
-    }
+    if (success) setIsResetDialogOpen(false);
   };
 
   const handleDeleteInterview = async () => {
@@ -265,7 +270,6 @@ const AdminDashboard = () => {
       },
       false
     );
-    // Mark as scheduled
     const { supabase } = await import('@/integrations/supabase/client');
     const now = new Date();
     const istOffset = 5.5 * 60 * 60 * 1000;
@@ -279,6 +283,73 @@ const AdminDashboard = () => {
     refetchBookings();
   };
 
+  // Rearrange mode handlers
+  const toggleRearrangeMode = () => {
+    setIsRearrangeMode(!isRearrangeMode);
+    setSelectedCandidate(null);
+  };
+
+  const handleSelectCandidateForRearrange = (booking: BookingWithEvaluation) => {
+    if (booking.status !== 'pending') {
+      toast({ title: 'Cannot Move', description: 'Only pending candidates can be rearranged.', variant: 'destructive' });
+      return;
+    }
+    setSelectedCandidate(booking);
+  };
+
+  const handleSelectEmptySlot = (slot: Slot) => {
+    if (!selectedCandidate) {
+      toast({ title: 'Select a Candidate', description: 'Click on a pending candidate first, then click an empty slot.', variant: 'destructive' });
+      return;
+    }
+    setTargetSlot(slot);
+    setIsManualConfirmOpen(true);
+  };
+
+  const confirmManualRearrange = async () => {
+    if (!selectedCandidate || !targetSlot || !activeInterview) return;
+    await manualRearrange(selectedCandidate, targetSlot, activeInterview);
+    setIsManualConfirmOpen(false);
+    setSelectedCandidate(null);
+    setTargetSlot(null);
+    setIsRearrangeMode(false);
+    refetchBookings();
+    refetchSlots();
+  };
+
+  // Auto arrange handlers
+  const handleAutoArrangePreview = async () => {
+    if (!activeInterview) return;
+    const changes = await calculateAutoArrange(activeInterview.id, bookings, slots);
+    if (changes.length === 0) {
+      toast({ title: 'No Changes Needed', description: 'There are no empty slots to fill or no pending candidates to move.' });
+      return;
+    }
+    setAutoArrangeChanges(changes);
+    setIsAutoArrangePreview(true);
+  };
+
+  const confirmAutoArrange = async () => {
+    if (!activeInterview) return;
+    setIsAutoArranging(true);
+    
+    // Before executing, free all old slots first
+    for (const change of autoArrangeChanges) {
+      const booking = bookings.find(b => b.id === change.bookingId);
+      if (booking?.slot_id) {
+        const { supabase } = await import('@/integrations/supabase/client');
+        await supabase.from('slots').update({ is_booked: false } as any).eq('id', booking.slot_id);
+      }
+    }
+    
+    await executeRearrangement(autoArrangeChanges, activeInterview);
+    setIsAutoArranging(false);
+    setIsAutoArrangePreview(false);
+    setAutoArrangeChanges([]);
+    refetchBookings();
+    refetchSlots();
+  };
+
   const totalScore = 
     evaluationData.communication_skills +
     evaluationData.technical_knowledge +
@@ -287,10 +358,14 @@ const AdminDashboard = () => {
     evaluationData.confidence_body_language;
 
   const totalBookings = bookings.length;
+  const absentBookings = bookings.filter(b => b.status === 'absent').length;
   const doneBookings = bookings.filter(b => b.status === 'done').length;
-  const pendingBookings = totalBookings - doneBookings;
+  const pendingBookings = bookings.filter(b => b.status === 'pending').length;
   const walkinCount = bookings.filter(b => b.is_walkin).length;
   const certifiedCount = bookings.filter(b => b.certification?.is_sent).length;
+
+  // Empty slots for rearrange mode
+  const emptySlots = slots.filter(s => !s.is_booked);
 
   if (interviewLoading) {
     return (
@@ -332,11 +407,8 @@ const AdminDashboard = () => {
             <DialogContent className="sm:max-w-lg">
               <DialogHeader>
                 <DialogTitle>Create New Interview</DialogTitle>
-                <DialogDescription>
-                  Configure the interview settings. Slots will be auto-generated.
-                </DialogDescription>
+                <DialogDescription>Configure the interview settings. Slots will be auto-generated.</DialogDescription>
               </DialogHeader>
-              
               <div className="space-y-4 py-4">
                 <div className="space-y-2">
                   <Label htmlFor="title">Interview Title</Label>
@@ -371,7 +443,6 @@ const AdminDashboard = () => {
                   </div>
                 </div>
               </div>
-
               <Button className="w-full" onClick={handleCreateInterview} disabled={isCreating || !formData.title || !formData.interview_date}>
                 {isCreating ? 'Creating...' : 'Create Interview'}
               </Button>
@@ -415,7 +486,7 @@ const AdminDashboard = () => {
           </AlertDialog>
         </div>
 
-        {/* Interview Selector — Multiple Interviews */}
+        {/* Interview Selector */}
         {interviews.length > 0 && (
           <div className="mb-8">
             <Label className="text-sm text-muted-foreground mb-2 block">Select Interview</Label>
@@ -423,11 +494,12 @@ const AdminDashboard = () => {
               {interviews.map((interview) => (
                 <Card 
                   key={interview.id} 
-                  className={`cursor-pointer transition-all duration-200 ${
+                  className={cn(
+                    'cursor-pointer transition-all duration-200',
                     activeInterview?.id === interview.id 
                       ? 'ring-2 ring-primary border-primary shadow-lg' 
                       : 'hover:border-primary/30'
-                  }`}
+                  )}
                   onClick={() => selectInterview(interview)}
                 >
                   <CardContent className="p-4">
@@ -475,10 +547,11 @@ const AdminDashboard = () => {
         )}
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
-          <StatCard title="Total Candidates" value={totalBookings} icon={Users} variant="primary" />
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
+          <StatCard title="Total" value={totalBookings} icon={Users} variant="primary" />
           <StatCard title="Pending" value={pendingBookings} icon={Clock} variant="warning" />
           <StatCard title="Done" value={doneBookings} icon={Check} variant="success" />
+          <StatCard title="Absent" value={absentBookings} icon={UserX} variant="destructive" />
           <StatCard title="Walk-ins" value={walkinCount} icon={Users} />
           <StatCard title="Certified" value={certifiedCount} icon={Award} variant="success" />
         </div>
@@ -509,26 +582,61 @@ const AdminDashboard = () => {
                 </div>
               </div>
               <div className="flex flex-wrap gap-2 mt-4">
-                <Button
-                  size="sm"
-                  variant="default"
-                  className="gap-1"
-                  disabled={isBulkSending}
-                  onClick={handleBulkSendNow}
-                >
+                <Button size="sm" variant="default" className="gap-1" disabled={isBulkSending} onClick={handleBulkSendNow}>
                   {isBulkSending ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Send className="h-3 w-3" />}
                   Send All Certificates Now
                 </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1"
-                  disabled={isBulkScheduling}
-                  onClick={handleBulkSchedule}
-                >
+                <Button size="sm" variant="outline" className="gap-1" disabled={isBulkScheduling} onClick={handleBulkSchedule}>
                   {isBulkScheduling ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Timer className="h-3 w-3" />}
                   Schedule All for 7 PM
                 </Button>
+                <div className="w-px h-8 bg-border mx-1" />
+                <Button
+                  size="sm"
+                  variant={isRearrangeMode ? 'default' : 'outline'}
+                  className="gap-1"
+                  onClick={toggleRearrangeMode}
+                >
+                  <ArrowRightLeft className="h-3 w-3" />
+                  {isRearrangeMode ? 'Exit Rearrange' : 'Rearrange Slots'}
+                </Button>
+                <Button size="sm" variant="outline" className="gap-1" onClick={handleAutoArrangePreview}>
+                  <Wand2 className="h-3 w-3" />
+                  Auto Arrange
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Rearrange Mode: Empty Slots Grid */}
+        {isRearrangeMode && emptySlots.length > 0 && (
+          <Card className="glass-card mb-6 border-primary/30">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <GripVertical className="h-4 w-4 text-primary" />
+                Empty Slots — Click a candidate below, then click an empty slot to move them
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex flex-wrap gap-2">
+                {emptySlots
+                  .sort((a, b) => a.group_number - b.group_number || a.panel.localeCompare(b.panel))
+                  .map(slot => (
+                    <button
+                      key={slot.id}
+                      onClick={() => handleSelectEmptySlot(slot)}
+                      className={cn(
+                        'px-3 py-2 rounded-lg text-sm font-medium transition-all border-2 border-dashed',
+                        selectedCandidate
+                          ? 'border-primary bg-primary/5 hover:bg-primary/10 cursor-pointer animate-pulse'
+                          : 'border-muted-foreground/30 bg-muted/30 text-muted-foreground'
+                      )}
+                    >
+                      {slot.group_number}{slot.panel}
+                      <span className="block text-xs font-normal">{slot.time_slot}</span>
+                    </button>
+                  ))}
               </div>
             </CardContent>
           </Card>
@@ -537,8 +645,11 @@ const AdminDashboard = () => {
         {/* Live Monitoring Table */}
         <Card className="glass-card">
           <CardHeader className="border-b border-border">
-            <CardTitle className="text-lg">
+            <CardTitle className="text-lg flex items-center gap-2">
               Live Monitoring {activeInterview ? `— ${activeInterview.title}` : ''}
+              {isRearrangeMode && (
+                <Badge variant="default" className="ml-2 animate-pulse">Rearrange Mode</Badge>
+              )}
             </CardTitle>
           </CardHeader>
           <div className="overflow-x-auto">
@@ -570,12 +681,25 @@ const AdminDashboard = () => {
                     const hasCertUrl = !!booking.certification?.certificate_url;
                     const isSending = sendingCerts.has(booking.id);
                     const canCertify = booking.status === 'done' && booking.evaluation;
+                    const isAbsent = booking.status === 'absent';
+                    const isSelected = isRearrangeMode && selectedCandidate?.id === booking.id;
 
                     return (
-                      <TableRow key={booking.id}>
+                      <TableRow 
+                        key={booking.id} 
+                        className={cn(
+                          isAbsent && 'bg-destructive/5',
+                          isRearrangeMode && booking.status === 'pending' && 'cursor-pointer hover:bg-primary/5',
+                          isSelected && 'bg-primary/10 ring-1 ring-primary'
+                        )}
+                        onClick={isRearrangeMode ? () => handleSelectCandidateForRearrange(booking) : undefined}
+                      >
                         <TableCell className="font-medium">{index + 1}</TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2">
+                            {isRearrangeMode && booking.status === 'pending' && (
+                              <GripVertical className="h-3.5 w-3.5 text-muted-foreground" />
+                            )}
                             {booking.student_name}
                             {booking.is_walkin && (
                               <Badge variant="outline" className="text-xs">Walk-in</Badge>
@@ -583,62 +707,79 @@ const AdminDashboard = () => {
                           </div>
                         </TableCell>
                         <TableCell>{booking.student_phone}</TableCell>
-                        <TableCell>{booking.group_number}{booking.panel}</TableCell>
+                        <TableCell>
+                          {isAbsent ? (
+                            <span className="text-muted-foreground line-through">{booking.group_number}{booking.panel}</span>
+                          ) : (
+                            `${booking.group_number}${booking.panel}`
+                          )}
+                        </TableCell>
                         <TableCell>{booking.slot?.time_slot || '-'}</TableCell>
                         <TableCell>
-                          <Button
-                            size="sm"
-                            variant={booking.status === 'done' ? 'default' : 'outline'}
-                            onClick={() => handleStatusToggle(booking)}
-                            className="gap-1"
-                          >
-                            {booking.status === 'done' ? (
-                              <>
-                                <Check className="h-3 w-3" />
-                                Done
-                              </>
-                            ) : (
-                              'Pending'
-                            )}
-                          </Button>
+                          {isAbsent ? (
+                            <Badge variant="destructive" className="gap-1">
+                              <UserX className="h-3 w-3" />
+                              Absent
+                            </Badge>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant={booking.status === 'done' ? 'default' : 'outline'}
+                              onClick={(e) => { e.stopPropagation(); handleStatusToggle(booking); }}
+                              className="gap-1"
+                            >
+                              {booking.status === 'done' ? (
+                                <>
+                                  <Check className="h-3 w-3" />
+                                  Done
+                                </>
+                              ) : (
+                                'Pending'
+                              )}
+                            </Button>
+                          )}
                         </TableCell>
                         <TableCell>
-                          {booking.evaluation ? (
+                          {isAbsent ? (
+                            <span className="text-muted-foreground text-xs">—</span>
+                          ) : booking.evaluation ? (
                             <Badge variant="secondary">{AWARD_LABELS[booking.evaluation.award]}</Badge>
                           ) : (
                             '-'
                           )}
                         </TableCell>
                         <TableCell>
-                          {booking.evaluation ? (
+                          {isAbsent ? (
+                            <span className="text-muted-foreground text-xs">—</span>
+                          ) : booking.evaluation ? (
                             <span className="font-medium">{booking.evaluation.total_score}/25</span>
                           ) : (
                             '-'
                           )}
                         </TableCell>
                         <TableCell className="text-center">
-                          {isCertified ? (
+                          {isAbsent ? (
+                            <span className="text-muted-foreground text-xs">—</span>
+                          ) : isCertified ? (
                             <Badge variant="default" className="bg-green-600 text-xs">✓ Sent</Badge>
                           ) : hasCertUrl ? (
                             <Badge variant="secondary" className="text-xs">⏰ Scheduled</Badge>
                           ) : canCertify ? (
                             <div className="flex items-center justify-center gap-1">
                               <Button
-                                size="sm"
-                                variant="ghost"
+                                size="sm" variant="ghost"
                                 className="h-7 w-7 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
                                 disabled={isSending}
-                                onClick={() => handleQuickSend(booking)}
+                                onClick={(e) => { e.stopPropagation(); handleQuickSend(booking); }}
                                 title="Send Now"
                               >
                                 {isSending ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
                               </Button>
                               <Button
-                                size="sm"
-                                variant="ghost"
+                                size="sm" variant="ghost"
                                 className="h-7 w-7 p-0 text-amber-600 hover:text-amber-700 hover:bg-amber-50"
                                 disabled={isSending}
-                                onClick={() => handleQuickSchedule(booking)}
+                                onClick={(e) => { e.stopPropagation(); handleQuickSchedule(booking); }}
                                 title="Schedule for 7 PM"
                               >
                                 <Timer className="h-3.5 w-3.5" />
@@ -649,7 +790,9 @@ const AdminDashboard = () => {
                           )}
                         </TableCell>
                         <TableCell>
-                          {(isCertified || hasCertUrl) && (
+                          {isAbsent ? (
+                            <span className="text-muted-foreground text-xs">—</span>
+                          ) : (isCertified || hasCertUrl) ? (
                             <a
                               href={booking.certification?.certificate_url || '#'}
                               target="_blank"
@@ -658,7 +801,7 @@ const AdminDashboard = () => {
                             >
                               View PDF
                             </a>
-                          )}
+                          ) : null}
                         </TableCell>
                       </TableRow>
                     );
@@ -732,6 +875,16 @@ const AdminDashboard = () => {
           </div>
 
           <div className="flex gap-3">
+            {selectedBooking && selectedBooking.status === 'pending' && (
+              <Button 
+                variant="destructive" 
+                onClick={() => selectedBooking && handleMarkAbsent(selectedBooking)}
+                className="gap-1"
+              >
+                <UserX className="h-4 w-4" />
+                Mark Absent
+              </Button>
+            )}
             <Button variant="outline" onClick={() => setIsEvaluationOpen(false)} className="flex-1">
               Cancel
             </Button>
@@ -739,6 +892,121 @@ const AdminDashboard = () => {
               💾 Save Evaluation
             </Button>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Absent Confirmation Dialog */}
+      <AlertDialog open={isAbsentConfirmOpen} onOpenChange={setIsAbsentConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+              <UserX className="h-5 w-5" />
+              Mark as Absent?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {absentBooking && (
+                <>
+                  <strong>{absentBooking.student_name}</strong> (Slot {absentBooking.group_number}{absentBooking.panel}) will be marked as absent.
+                  <br /><br />
+                  This will:
+                  <ul className="list-disc ml-4 mt-2 space-y-1">
+                    <li>Set candidate status to <strong className="text-destructive">Absent</strong></li>
+                    <li>Free their slot for rearrangement</li>
+                    <li>Remove any existing evaluation</li>
+                    <li>Send an absent notification email</li>
+                  </ul>
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmMarkAbsent} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              <UserX className="h-4 w-4 mr-1" />
+              Yes, Mark Absent
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Manual Rearrange Confirmation Dialog */}
+      <Dialog open={isManualConfirmOpen} onOpenChange={setIsManualConfirmOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ArrowRightLeft className="h-5 w-5 text-primary" />
+              Confirm Slot Rearrangement
+            </DialogTitle>
+            <DialogDescription>Review the slot change before confirming.</DialogDescription>
+          </DialogHeader>
+          {selectedCandidate && targetSlot && (
+            <div className="py-4 space-y-4">
+              <div className="p-3 rounded-lg bg-muted">
+                <p className="font-medium">{selectedCandidate.student_name}</p>
+                <p className="text-sm text-muted-foreground">{selectedCandidate.student_email}</p>
+              </div>
+              <div className="flex items-center justify-center gap-4">
+                <div className="text-center p-3 rounded-lg bg-destructive/10 flex-1">
+                  <p className="text-xs text-muted-foreground">Old Slot</p>
+                  <p className="text-lg font-bold text-destructive">{selectedCandidate.group_number}{selectedCandidate.panel}</p>
+                  <p className="text-xs text-muted-foreground">{selectedCandidate.slot?.time_slot}</p>
+                </div>
+                <ArrowRight className="h-5 w-5 text-primary" />
+                <div className="text-center p-3 rounded-lg bg-success/10 flex-1">
+                  <p className="text-xs text-muted-foreground">New Slot</p>
+                  <p className="text-lg font-bold text-success">{targetSlot.group_number}{targetSlot.panel}</p>
+                  <p className="text-xs text-muted-foreground">{targetSlot.time_slot}</p>
+                </div>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsManualConfirmOpen(false)}>Cancel</Button>
+            <Button onClick={confirmManualRearrange} className="gap-1">
+              <Check className="h-4 w-4" />
+              Confirm Rearrangement
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Auto Arrange Preview Dialog */}
+      <Dialog open={isAutoArrangePreview} onOpenChange={setIsAutoArrangePreview}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Wand2 className="h-5 w-5 text-primary" />
+              Auto Arrange Preview
+            </DialogTitle>
+            <DialogDescription>
+              {autoArrangeChanges.length} candidate(s) will be moved. Review changes below.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4 max-h-[400px] overflow-y-auto space-y-3">
+            {autoArrangeChanges.map((change, idx) => (
+              <div key={idx} className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 border border-border">
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium text-sm truncate">{change.studentName}</p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-sm font-mono bg-destructive/10 text-destructive px-2 py-0.5 rounded">
+                    {change.oldSlotLabel}
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 text-primary" />
+                  <span className="text-sm font-mono bg-success/10 text-success px-2 py-0.5 rounded">
+                    {change.newSlotLabel}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsAutoArrangePreview(false)}>Cancel</Button>
+            <Button onClick={confirmAutoArrange} disabled={isAutoArranging} className="gap-1">
+              {isAutoArranging ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
+              {isAutoArranging ? 'Arranging...' : 'Confirm Auto Arrange'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
