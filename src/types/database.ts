@@ -76,6 +76,7 @@ export interface Evaluation {
   total_score: number;
   evaluated_by: string | null;
   evaluated_at: string;
+  feedback: string | null;
 }
 
 export interface Certification {
