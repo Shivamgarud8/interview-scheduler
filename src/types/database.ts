@@ -2,7 +2,7 @@
 
 export type AppRole = 'admin' | 'user';
 export type AwardType = 'excellent' | 'very_good' | 'good' | 'average' | 'poor';
-export type BookingStatus = 'pending' | 'done';
+export type BookingStatus = 'pending' | 'done' | 'absent';
 
 export interface UserRole {
   id: string;
@@ -84,6 +84,8 @@ export interface Certification {
   certificate_url: string | null;
   sent_at: string | null;
   is_sent: boolean;
+  is_scheduled: boolean;
+  scheduled_time: string | null;
   created_at: string;
 }
 
@@ -139,3 +141,17 @@ export const SKILL_LABELS = [
   { key: 'attitude_behavior', label: 'Positive Attitude & Professional Behavior' },
   { key: 'confidence_body_language', label: 'Confidence & Body Language' },
 ] as const;
+
+// Rearrangement preview type
+export interface SlotChange {
+  bookingId: string;
+  studentName: string;
+  studentEmail: string;
+  oldSlotLabel: string;
+  newSlotLabel: string;
+  oldTime: string;
+  newTime: string;
+  newSlotId: string;
+  newGroupNumber: number;
+  newPanel: string;
+}
