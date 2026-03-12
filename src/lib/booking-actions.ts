@@ -441,6 +441,7 @@ export const saveEvaluation = async (
         problem_solving: formData.problem_solving,
         attitude_behavior: formData.attitude_behavior,
         confidence_body_language: formData.confidence_body_language,
+        feedback: formData.feedback || null,
       } as any)
       .eq('id', existing.id);
 
