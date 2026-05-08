@@ -47,6 +47,7 @@ export const useInterviews = () => {
         panels: formData.panels,
         total_slots: slots.length,
         is_active: true,
+        batch: formData.batch,
       } as any)
       .select()
       .single() as { data: Interview | null; error: any };
