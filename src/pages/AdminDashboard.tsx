@@ -25,8 +25,8 @@ import {
   markAsAbsent, calculateAutoArrange, executeRearrangement, manualRearrange
 } from '@/lib/booking-actions';
 import { toast } from '@/hooks/use-toast';
-import type { InterviewFormData, BookingWithEvaluation, EvaluationFormData, AwardType, Slot, SlotChange } from '@/types/database';
-import { AWARD_LABELS, SKILL_LABELS } from '@/types/database';
+import type { InterviewFormData, BookingWithEvaluation, EvaluationFormData, AwardType, BatchType, Slot, SlotChange } from '@/types/database';
+import { AWARD_LABELS, SKILL_LABELS, BATCH_LABELS } from '@/types/database';
 import { cn } from '@/lib/utils';
 
 const AdminDashboard = () => {
