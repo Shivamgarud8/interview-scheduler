@@ -702,7 +702,7 @@ const AdminDashboard = () => {
               <TableBody>
                 {bookings.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
                       {activeInterview ? 'No bookings yet for this interview' : 'Select or create an interview'}
                     </TableCell>
                   </TableRow>
