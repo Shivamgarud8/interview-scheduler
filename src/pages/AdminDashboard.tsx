@@ -230,7 +230,7 @@ const AdminDashboard = () => {
   const handleBulkSendNow = async () => {
     if (!activeInterview) return;
     setIsBulkSending(true);
-    await sendAllCertificatesNow(activeInterview.id, activeInterview.title, activeInterview.interview_date);
+    await sendAllCertificatesNow(activeInterview.id, activeInterview.title, activeInterview.interview_date, (activeInterview as any).batch);
     setIsBulkSending(false);
     refetchBookings();
   };
@@ -238,7 +238,7 @@ const AdminDashboard = () => {
   const handleBulkSchedule = async () => {
     if (!activeInterview) return;
     setIsBulkScheduling(true);
-    await scheduleAllCertificates(activeInterview.id, activeInterview.title, activeInterview.interview_date);
+    await scheduleAllCertificates(activeInterview.id, activeInterview.title, activeInterview.interview_date, (activeInterview as any).batch);
     setIsBulkScheduling(false);
     refetchBookings();
   };
@@ -257,7 +257,8 @@ const AdminDashboard = () => {
         confidence_body_language: booking.evaluation.confidence_body_language,
         feedback: booking.evaluation.feedback || undefined,
       },
-      true
+      true,
+      (activeInterview as any).batch,
     );
     setSendingCerts(prev => { const n = new Set(prev); n.delete(booking.id); return n; });
     refetchBookings();
@@ -277,7 +278,8 @@ const AdminDashboard = () => {
         confidence_body_language: booking.evaluation.confidence_body_language,
         feedback: booking.evaluation.feedback || undefined,
       },
-      false
+      false,
+      (activeInterview as any).batch,
     );
     const { supabase } = await import('@/integrations/supabase/client');
     const now = new Date();
