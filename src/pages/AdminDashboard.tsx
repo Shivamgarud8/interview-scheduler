@@ -820,20 +820,6 @@ const AdminDashboard = () => {
                             <span className="text-muted-foreground text-xs">—</span>
                           )}
                         </TableCell>
-                        <TableCell>
-                          {isAbsent ? (
-                            <span className="text-muted-foreground text-xs">—</span>
-                          ) : (isCertified || hasCertUrl) ? (
-                            <a
-                              href={booking.certification?.certificate_url || '#'}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-xs text-primary underline"
-                            >
-                              View PDF
-                            </a>
-                          ) : null}
-                        </TableCell>
                       </TableRow>
                     );
                   })
