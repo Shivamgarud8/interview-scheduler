@@ -616,11 +616,11 @@ const AdminDashboard = () => {
               <div className="flex flex-wrap gap-2 mt-4">
                 <Button size="sm" variant="default" className="gap-1" disabled={isBulkSending} onClick={handleBulkSendNow}>
                   {isBulkSending ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Send className="h-3 w-3" />}
-                  Send All Certificates Now
+                  Send All Results Now
                 </Button>
                 <Button size="sm" variant="outline" className="gap-1" disabled={isBulkScheduling} onClick={handleBulkSchedule}>
                   {isBulkScheduling ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Timer className="h-3 w-3" />}
-                  Schedule All for 7 PM
+                  Schedule All Results 7 PM
                 </Button>
                 <div className="w-px h-8 bg-border mx-1" />
                 <Button
