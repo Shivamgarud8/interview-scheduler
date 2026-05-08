@@ -58,17 +58,6 @@ export interface Slot {
   created_at: string;
 }
 
-export interface Slot {
-  id: string;
-  interview_id: string;
-  group_number: number;
-  panel: string;
-  time_slot: string;
-  start_time: string;
-  end_time: string;
-  is_booked: boolean;
-  created_at: string;
-}
 
 export interface Booking {
   id: string;
