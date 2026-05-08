@@ -25,8 +25,8 @@ import {
   markAsAbsent, calculateAutoArrange, executeRearrangement, manualRearrange
 } from '@/lib/booking-actions';
 import { toast } from '@/hooks/use-toast';
-import type { InterviewFormData, BookingWithEvaluation, EvaluationFormData, AwardType, Slot, SlotChange } from '@/types/database';
-import { AWARD_LABELS, SKILL_LABELS } from '@/types/database';
+import type { InterviewFormData, BookingWithEvaluation, EvaluationFormData, AwardType, BatchType, Slot, SlotChange } from '@/types/database';
+import { AWARD_LABELS, SKILL_LABELS, BATCH_LABELS } from '@/types/database';
 import { cn } from '@/lib/utils';
 
 const AdminDashboard = () => {
@@ -81,6 +81,7 @@ const AdminDashboard = () => {
     slot_duration: 20,
     break_duration: 5,
     panels: 4,
+    batch: null,
   });
 
   const [evaluationData, setEvaluationData] = useState<EvaluationFormData>({
@@ -143,12 +144,16 @@ const AdminDashboard = () => {
       toast({ title: 'Missing Fields', description: 'Please fill in all required fields.', variant: 'destructive' });
       return;
     }
+    if (!formData.batch) {
+      toast({ title: 'Batch Required', description: 'Please select a batch before creating the interview.', variant: 'destructive' });
+      return;
+    }
     setIsCreating(true);
     const result = await createInterview(formData);
     setIsCreating(false);
     if (result) {
       setIsCreateDialogOpen(false);
-      setFormData({ title: '', interview_date: '', start_time: '09:00', end_time: '17:00', slot_duration: 20, break_duration: 5, panels: 4 });
+      setFormData({ title: '', interview_date: '', start_time: '09:00', end_time: '17:00', slot_duration: 20, break_duration: 5, panels: 4, batch: null });
     }
   };
 
@@ -225,7 +230,7 @@ const AdminDashboard = () => {
   const handleBulkSendNow = async () => {
     if (!activeInterview) return;
     setIsBulkSending(true);
-    await sendAllCertificatesNow(activeInterview.id, activeInterview.title, activeInterview.interview_date);
+    await sendAllCertificatesNow(activeInterview.id, activeInterview.title, activeInterview.interview_date, (activeInterview as any).batch);
     setIsBulkSending(false);
     refetchBookings();
   };
@@ -233,7 +238,7 @@ const AdminDashboard = () => {
   const handleBulkSchedule = async () => {
     if (!activeInterview) return;
     setIsBulkScheduling(true);
-    await scheduleAllCertificates(activeInterview.id, activeInterview.title, activeInterview.interview_date);
+    await scheduleAllCertificates(activeInterview.id, activeInterview.title, activeInterview.interview_date, (activeInterview as any).batch);
     setIsBulkScheduling(false);
     refetchBookings();
   };
@@ -252,7 +257,8 @@ const AdminDashboard = () => {
         confidence_body_language: booking.evaluation.confidence_body_language,
         feedback: booking.evaluation.feedback || undefined,
       },
-      true
+      true,
+      (activeInterview as any).batch,
     );
     setSendingCerts(prev => { const n = new Set(prev); n.delete(booking.id); return n; });
     refetchBookings();
@@ -272,7 +278,8 @@ const AdminDashboard = () => {
         confidence_body_language: booking.evaluation.confidence_body_language,
         feedback: booking.evaluation.feedback || undefined,
       },
-      false
+      false,
+      (activeInterview as any).batch,
     );
     const { supabase } = await import('@/integrations/supabase/client');
     const now = new Date();
@@ -419,6 +426,29 @@ const AdminDashboard = () => {
                   <Input id="title" name="title" placeholder="e.g., DevOps Trainee" value={formData.title} onChange={handleInputChange} />
                 </div>
                 <div className="space-y-2">
+                  <Label>Batch <span className="text-destructive">*</span></Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(Object.keys(BATCH_LABELS) as BatchType[]).map((b) => (
+                      <Button
+                        key={b}
+                        type="button"
+                        variant={formData.batch === b ? 'default' : 'outline'}
+                        size="sm"
+                        onClick={() => setFormData(prev => ({ ...prev, batch: b }))}
+                        className={cn(
+                          'justify-center',
+                          formData.batch === b && 'ring-2 ring-primary'
+                        )}
+                      >
+                        {BATCH_LABELS[b]}
+                      </Button>
+                    ))}
+                  </div>
+                  {!formData.batch && (
+                    <p className="text-xs text-muted-foreground">Select one batch to apply the matching result badge theme.</p>
+                  )}
+                </div>
+                <div className="space-y-2">
                   <Label htmlFor="interview_date">Date</Label>
                   <Input id="interview_date" name="interview_date" type="date" value={formData.interview_date} onChange={handleInputChange} />
                 </div>
@@ -557,7 +587,7 @@ const AdminDashboard = () => {
           <StatCard title="Done" value={doneBookings} icon={Check} variant="success" />
           <StatCard title="Absent" value={absentBookings} icon={UserX} variant="destructive" />
           <StatCard title="Walk-ins" value={walkinCount} icon={Users} />
-          <StatCard title="Certified" value={certifiedCount} icon={Award} variant="success" />
+          <StatCard title="Result Sent" value={certifiedCount} icon={Award} variant="success" />
         </div>
 
         {/* Active Interview Info */}
@@ -588,11 +618,11 @@ const AdminDashboard = () => {
               <div className="flex flex-wrap gap-2 mt-4">
                 <Button size="sm" variant="default" className="gap-1" disabled={isBulkSending} onClick={handleBulkSendNow}>
                   {isBulkSending ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Send className="h-3 w-3" />}
-                  Send All Certificates Now
+                  Send All Results Now
                 </Button>
                 <Button size="sm" variant="outline" className="gap-1" disabled={isBulkScheduling} onClick={handleBulkSchedule}>
                   {isBulkScheduling ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Timer className="h-3 w-3" />}
-                  Schedule All for 7 PM
+                  Schedule All Results 7 PM
                 </Button>
                 <div className="w-px h-8 bg-border mx-1" />
                 <Button
@@ -668,14 +698,13 @@ const AdminDashboard = () => {
                   <TableHead>Status</TableHead>
                   <TableHead>Award</TableHead>
                   <TableHead>Score</TableHead>
-                  <TableHead className="text-center">Certified</TableHead>
-                  <TableHead>Certificate</TableHead>
+                  <TableHead className="text-center">Result</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {bookings.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
                       {activeInterview ? 'No bookings yet for this interview' : 'Select or create an interview'}
                     </TableCell>
                   </TableRow>
@@ -792,20 +821,6 @@ const AdminDashboard = () => {
                           ) : (
                             <span className="text-muted-foreground text-xs">—</span>
                           )}
-                        </TableCell>
-                        <TableCell>
-                          {isAbsent ? (
-                            <span className="text-muted-foreground text-xs">—</span>
-                          ) : (isCertified || hasCertUrl) ? (
-                            <a
-                              href={booking.certification?.certificate_url || '#'}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-xs text-primary underline"
-                            >
-                              View PDF
-                            </a>
-                          ) : null}
                         </TableCell>
                       </TableRow>
                     );

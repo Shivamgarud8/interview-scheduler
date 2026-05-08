@@ -3,6 +3,14 @@
 export type AppRole = 'admin' | 'user';
 export type AwardType = 'excellent' | 'very_good' | 'good' | 'average' | 'poor';
 export type BookingStatus = 'pending' | 'done' | 'absent';
+export type BatchType = 'full_stack' | 'mca' | 'data_science' | 'startup_classic';
+
+export const BATCH_LABELS: Record<BatchType, string> = {
+  full_stack: 'Full Stack',
+  mca: 'MCA',
+  data_science: 'Data Science',
+  startup_classic: 'Startup Classic',
+};
 
 export interface UserRole {
   id: string;
@@ -32,6 +40,7 @@ export interface Interview {
   panels: number;
   total_slots: number;
   is_active: boolean;
+  batch: BatchType | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -48,6 +57,7 @@ export interface Slot {
   is_booked: boolean;
   created_at: string;
 }
+
 
 export interface Booking {
   id: string;
@@ -110,6 +120,7 @@ export interface InterviewFormData {
   slot_duration: number;
   break_duration: number;
   panels: number;
+  batch: BatchType | null;
 }
 
 export interface BookingFormData {

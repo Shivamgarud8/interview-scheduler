@@ -565,7 +565,8 @@ export const generateAndSendCertificate = async (
     confidence_body_language: number;
     feedback?: string;
   },
-  sendNow: boolean
+  sendNow: boolean,
+  batch?: string | null,
 ): Promise<boolean> => {
   try {
     const response = await supabase.functions.invoke('generate-certificate', {
@@ -583,26 +584,27 @@ export const generateAndSendCertificate = async (
         confidence_body_language: evaluation.confidence_body_language,
         send_email: sendNow,
         feedback: evaluation.feedback || null,
+        batch: batch || null,
       },
     });
 
     if (response.error) {
-      console.error('Certificate generation error:', response.error);
-      toast({ title: 'Error', description: 'Failed to generate certificate', variant: 'destructive' });
+      console.error('Result send error:', response.error);
+      toast({ title: 'Error', description: 'Failed to send result', variant: 'destructive' });
       return false;
     }
 
     toast({
-      title: sendNow ? 'Certificate Sent! 📧' : 'Certificate Scheduled ⏰',
+      title: sendNow ? 'Result Sent! 📧' : 'Result Scheduled ⏰',
       description: sendNow
-        ? `Certificate generated and emailed to the candidate.`
-        : `Certificate generated. Will be emailed at 7:00 PM.`,
+        ? `Result emailed to the candidate.`
+        : `Result scheduled — will be emailed at 7:00 PM.`,
     });
 
     return true;
   } catch (err) {
-    console.error('Certificate error:', err);
-    toast({ title: 'Error', description: 'Certificate generation failed', variant: 'destructive' });
+    console.error('Result send error:', err);
+    toast({ title: 'Error', description: 'Failed to send result', variant: 'destructive' });
     return false;
   }
 };
@@ -612,7 +614,8 @@ export const sendCertificate = generateAndSendCertificate;
 export const sendAllCertificatesNow = async (
   interviewId: string,
   interviewTitle: string,
-  interviewDate: string
+  interviewDate: string,
+  batch?: string | null,
 ): Promise<number> => {
   const { data: bookings } = await supabase
     .from('bookings')
@@ -642,19 +645,21 @@ export const sendAllCertificatesNow = async (
         confidence_body_language: eval_.confidence_body_language,
         feedback: eval_.feedback || undefined,
       },
-      true
+      true,
+      batch,
     );
     if (success) sent++;
   }
 
-  toast({ title: `Bulk Send Complete`, description: `${sent} certificate(s) sent successfully.` });
+  toast({ title: `Bulk Send Complete`, description: `${sent} result(s) sent successfully.` });
   return sent;
 };
 
 export const scheduleAllCertificates = async (
   interviewId: string,
   interviewTitle: string,
-  interviewDate: string
+  interviewDate: string,
+  batch?: string | null,
 ): Promise<number> => {
   const { data: bookings } = await supabase
     .from('bookings')
@@ -694,7 +699,8 @@ export const scheduleAllCertificates = async (
         confidence_body_language: eval_.confidence_body_language,
         feedback: eval_.feedback || undefined,
       },
-      false
+      false,
+      batch,
     );
     if (success) {
       await supabase
@@ -705,6 +711,6 @@ export const scheduleAllCertificates = async (
     }
   }
 
-  toast({ title: `Certificates Scheduled ⏰`, description: `${scheduled} certificate(s) scheduled for 7:00 PM IST.` });
+  toast({ title: `Results Scheduled ⏰`, description: `${scheduled} result(s) scheduled for 7:00 PM IST.` });
   return scheduled;
 };
