@@ -3,6 +3,14 @@
 export type AppRole = 'admin' | 'user';
 export type AwardType = 'excellent' | 'very_good' | 'good' | 'average' | 'poor';
 export type BookingStatus = 'pending' | 'done' | 'absent';
+export type BatchType = 'full_stack' | 'mca' | 'data_science' | 'startup_classic';
+
+export const BATCH_LABELS: Record<BatchType, string> = {
+  full_stack: 'Full Stack',
+  mca: 'MCA',
+  data_science: 'Data Science',
+  startup_classic: 'Startup Classic',
+};
 
 export interface UserRole {
   id: string;
