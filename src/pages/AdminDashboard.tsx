@@ -81,6 +81,7 @@ const AdminDashboard = () => {
     slot_duration: 20,
     break_duration: 5,
     panels: 4,
+    batch: null,
   });
 
   const [evaluationData, setEvaluationData] = useState<EvaluationFormData>({
