@@ -585,7 +585,7 @@ const AdminDashboard = () => {
           <StatCard title="Done" value={doneBookings} icon={Check} variant="success" />
           <StatCard title="Absent" value={absentBookings} icon={UserX} variant="destructive" />
           <StatCard title="Walk-ins" value={walkinCount} icon={Users} />
-          <StatCard title="Certified" value={certifiedCount} icon={Award} variant="success" />
+          <StatCard title="Result Sent" value={certifiedCount} icon={Award} variant="success" />
         </div>
 
         {/* Active Interview Info */}
