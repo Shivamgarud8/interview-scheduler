@@ -144,12 +144,16 @@ const AdminDashboard = () => {
       toast({ title: 'Missing Fields', description: 'Please fill in all required fields.', variant: 'destructive' });
       return;
     }
+    if (!formData.batch) {
+      toast({ title: 'Batch Required', description: 'Please select a batch before creating the interview.', variant: 'destructive' });
+      return;
+    }
     setIsCreating(true);
     const result = await createInterview(formData);
     setIsCreating(false);
     if (result) {
       setIsCreateDialogOpen(false);
-      setFormData({ title: '', interview_date: '', start_time: '09:00', end_time: '17:00', slot_duration: 20, break_duration: 5, panels: 4 });
+      setFormData({ title: '', interview_date: '', start_time: '09:00', end_time: '17:00', slot_duration: 20, break_duration: 5, panels: 4, batch: null });
     }
   };
 
