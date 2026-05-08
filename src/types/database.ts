@@ -120,6 +120,7 @@ export interface InterviewFormData {
   slot_duration: number;
   break_duration: number;
   panels: number;
+  batch: BatchType | null;
 }
 
 export interface BookingFormData {
