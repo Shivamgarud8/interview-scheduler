@@ -696,8 +696,7 @@ const AdminDashboard = () => {
                   <TableHead>Status</TableHead>
                   <TableHead>Award</TableHead>
                   <TableHead>Score</TableHead>
-                  <TableHead className="text-center">Result Sent</TableHead>
-                  <TableHead>Send Result</TableHead>
+                  <TableHead className="text-center">Result</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
