@@ -424,6 +424,29 @@ const AdminDashboard = () => {
                   <Input id="title" name="title" placeholder="e.g., DevOps Trainee" value={formData.title} onChange={handleInputChange} />
                 </div>
                 <div className="space-y-2">
+                  <Label>Batch <span className="text-destructive">*</span></Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(Object.keys(BATCH_LABELS) as BatchType[]).map((b) => (
+                      <Button
+                        key={b}
+                        type="button"
+                        variant={formData.batch === b ? 'default' : 'outline'}
+                        size="sm"
+                        onClick={() => setFormData(prev => ({ ...prev, batch: b }))}
+                        className={cn(
+                          'justify-center',
+                          formData.batch === b && 'ring-2 ring-primary'
+                        )}
+                      >
+                        {BATCH_LABELS[b]}
+                      </Button>
+                    ))}
+                  </div>
+                  {!formData.batch && (
+                    <p className="text-xs text-muted-foreground">Select one batch to apply the matching result badge theme.</p>
+                  )}
+                </div>
+                <div className="space-y-2">
                   <Label htmlFor="interview_date">Date</Label>
                   <Input id="interview_date" name="interview_date" type="date" value={formData.interview_date} onChange={handleInputChange} />
                 </div>
