@@ -170,6 +170,7 @@ export type Database = {
       }
       interviews: {
         Row: {
+          batch: string | null
           break_duration: number
           created_at: string
           created_by: string | null
@@ -185,6 +186,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          batch?: string | null
           break_duration?: number
           created_at?: string
           created_by?: string | null
@@ -200,6 +202,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          batch?: string | null
           break_duration?: number
           created_at?: string
           created_by?: string | null
