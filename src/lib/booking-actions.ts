@@ -565,7 +565,8 @@ export const generateAndSendCertificate = async (
     confidence_body_language: number;
     feedback?: string;
   },
-  sendNow: boolean
+  sendNow: boolean,
+  batch?: string | null,
 ): Promise<boolean> => {
   try {
     const response = await supabase.functions.invoke('generate-certificate', {
@@ -583,26 +584,27 @@ export const generateAndSendCertificate = async (
         confidence_body_language: evaluation.confidence_body_language,
         send_email: sendNow,
         feedback: evaluation.feedback || null,
+        batch: batch || null,
       },
     });
 
     if (response.error) {
-      console.error('Certificate generation error:', response.error);
-      toast({ title: 'Error', description: 'Failed to generate certificate', variant: 'destructive' });
+      console.error('Result send error:', response.error);
+      toast({ title: 'Error', description: 'Failed to send result', variant: 'destructive' });
       return false;
     }
 
     toast({
-      title: sendNow ? 'Certificate Sent! 📧' : 'Certificate Scheduled ⏰',
+      title: sendNow ? 'Result Sent! 📧' : 'Result Scheduled ⏰',
       description: sendNow
-        ? `Certificate generated and emailed to the candidate.`
-        : `Certificate generated. Will be emailed at 7:00 PM.`,
+        ? `Result emailed to the candidate.`
+        : `Result scheduled — will be emailed at 7:00 PM.`,
     });
 
     return true;
   } catch (err) {
-    console.error('Certificate error:', err);
-    toast({ title: 'Error', description: 'Certificate generation failed', variant: 'destructive' });
+    console.error('Result send error:', err);
+    toast({ title: 'Error', description: 'Failed to send result', variant: 'destructive' });
     return false;
   }
 };
