@@ -841,33 +841,48 @@ const AdminDashboard = () => {
                         <TableCell className="text-center">
                           {isAbsent ? (
                             <span className="text-muted-foreground text-xs">—</span>
-                          ) : isCertified ? (
-                            <Badge variant="default" className="bg-green-600 text-xs">✓ Sent</Badge>
-                          ) : hasCertUrl ? (
-                            <Badge variant="secondary" className="text-xs">⏰ Scheduled</Badge>
-                          ) : canCertify ? (
-                            <div className="flex items-center justify-center gap-1">
-                              <Button
-                                size="sm" variant="ghost"
-                                className="h-7 w-7 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
-                                disabled={isSending}
-                                onClick={(e) => { e.stopPropagation(); handleQuickSend(booking); }}
-                                title="Send Now"
-                              >
-                                {isSending ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-                              </Button>
-                              <Button
-                                size="sm" variant="ghost"
-                                className="h-7 w-7 p-0 text-amber-600 hover:text-amber-700 hover:bg-amber-50"
-                                disabled={isSending}
-                                onClick={(e) => { e.stopPropagation(); handleQuickSchedule(booking); }}
-                                title="Schedule for 7 PM"
-                              >
-                                <Timer className="h-3.5 w-3.5" />
-                              </Button>
-                            </div>
                           ) : (
-                            <span className="text-muted-foreground text-xs">—</span>
+                            <div className="flex items-center justify-center gap-1">
+                              {isCertified ? (
+                                <Badge variant="default" className="bg-green-600 text-xs">✓ Sent</Badge>
+                              ) : hasCertUrl ? (
+                                <Badge variant="secondary" className="text-xs">⏰ Scheduled</Badge>
+                              ) : canCertify ? (
+                                <>
+                                  <Button
+                                    size="sm" variant="ghost"
+                                    className="h-7 w-7 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
+                                    disabled={isSending}
+                                    onClick={(e) => { e.stopPropagation(); handleQuickSend(booking); }}
+                                    title="Send Now"
+                                  >
+                                    {isSending ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                                  </Button>
+                                  <Button
+                                    size="sm" variant="ghost"
+                                    className="h-7 w-7 p-0 text-amber-600 hover:text-amber-700 hover:bg-amber-50"
+                                    disabled={isSending}
+                                    onClick={(e) => { e.stopPropagation(); handleQuickSchedule(booking); }}
+                                    title="Schedule for 7 PM"
+                                  >
+                                    <Timer className="h-3.5 w-3.5" />
+                                  </Button>
+                                </>
+                              ) : null}
+                              {booking.evaluation && (
+                                <Button
+                                  size="sm" variant="ghost"
+                                  className="h-7 w-7 p-0 text-primary hover:bg-primary/10"
+                                  onClick={(e) => { e.stopPropagation(); handleDownloadCert(booking); }}
+                                  title="Download Certificate PDF"
+                                >
+                                  <Download className="h-3.5 w-3.5" />
+                                </Button>
+                              )}
+                              {!booking.evaluation && !canCertify && !isCertified && !hasCertUrl && (
+                                <span className="text-muted-foreground text-xs">—</span>
+                              )}
+                            </div>
                           )}
                         </TableCell>
                       </TableRow>
