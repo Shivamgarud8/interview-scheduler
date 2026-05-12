@@ -178,7 +178,7 @@ const handler = async (req: Request): Promise<Response> => {
       .maybeSingle();
 
     const certPayload = {
-      certificate_url: `grade:${grade}`,
+      certificate_url: data.certificate_url || `grade:${grade}`,
       is_sent: data.send_email,
       sent_at: data.send_email ? new Date().toISOString() : null,
     };
