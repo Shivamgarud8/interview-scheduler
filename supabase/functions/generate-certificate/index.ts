@@ -96,6 +96,14 @@ function buildEmailHtml(data: CertificateRequest, badgeHtml: string): string {
         <p style="color: #333; white-space: pre-wrap; margin: 0;">${data.feedback}</p>
       </div>` : ''}
 
+      ${data.certificate_url ? `
+      <div style="text-align:center; margin: 28px 0;">
+        <a href="${data.certificate_url}" target="_blank" style="display:inline-block; background:#1a237e; color:#fff; padding:14px 32px; border-radius:8px; text-decoration:none; font-weight:700; letter-spacing:1px; box-shadow:0 6px 18px rgba(26,35,126,0.3);">
+          ⬇ Download Certificate (PDF)
+        </a>
+        <p style="font-size:11px; color:#64748b; margin-top:10px;">Your themed certificate is ready. Click above to download.</p>
+      </div>` : ''}
+
       <p style="color:#333;">We appreciate your time and will update you soon regarding the next steps.</p>
       <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 25px 0;">
       <p style="color: #64748b;">Best regards,<br><strong>Fortune Cloud Technologies</strong></p>
