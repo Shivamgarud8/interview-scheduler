@@ -24,6 +24,7 @@ import {
   generateAndSendCertificate, sendAllCertificatesNow, scheduleAllCertificates,
   markAsAbsent, calculateAutoArrange, executeRearrangement, manualRearrange
 } from '@/lib/booking-actions';
+import { downloadCertificatePdf, generateAndUploadCertificate, type CertificateData } from '@/lib/certificate-pdf';
 import { toast } from '@/hooks/use-toast';
 import type { InterviewFormData, BookingWithEvaluation, EvaluationFormData, AwardType, BatchType, Slot, SlotChange } from '@/types/database';
 import { AWARD_LABELS, SKILL_LABELS, BATCH_LABELS } from '@/types/database';
@@ -227,10 +228,53 @@ const AdminDashboard = () => {
     setDeleteInterviewId(null);
   };
 
+  const buildCertData = (booking: BookingWithEvaluation): CertificateData | null => {
+    if (!booking.evaluation || !activeInterview) return null;
+    return {
+      bookingId: booking.id,
+      studentName: booking.student_name,
+      courseName: activeInterview.title,
+      batch: (activeInterview as any).batch ?? null,
+      date: activeInterview.interview_date,
+      totalScore: booking.evaluation.total_score,
+      award: booking.evaluation.award,
+      feedback: booking.evaluation.feedback,
+    };
+  };
+
+  const handleDownloadCert = async (booking: BookingWithEvaluation) => {
+    const data = buildCertData(booking);
+    if (!data) {
+      toast({ title: 'No evaluation', description: 'Evaluate this candidate first.', variant: 'destructive' });
+      return;
+    }
+    try {
+      await downloadCertificatePdf(data);
+    } catch (err) {
+      console.error(err);
+      toast({ title: 'Download failed', description: 'Could not generate PDF.', variant: 'destructive' });
+    }
+  };
+
+  const certUrlProvider = async (booking: any): Promise<string | null> => {
+    const eval_ = Array.isArray(booking.evaluation) ? booking.evaluation[0] : booking.evaluation;
+    if (!eval_ || !activeInterview) return null;
+    return await generateAndUploadCertificate({
+      bookingId: booking.id,
+      studentName: booking.student_name,
+      courseName: activeInterview.title,
+      batch: (activeInterview as any).batch ?? null,
+      date: activeInterview.interview_date,
+      totalScore: eval_.total_score,
+      award: eval_.award,
+      feedback: eval_.feedback,
+    });
+  };
+
   const handleBulkSendNow = async () => {
     if (!activeInterview) return;
     setIsBulkSending(true);
-    await sendAllCertificatesNow(activeInterview.id, activeInterview.title, activeInterview.interview_date, (activeInterview as any).batch);
+    await sendAllCertificatesNow(activeInterview.id, activeInterview.title, activeInterview.interview_date, (activeInterview as any).batch, certUrlProvider);
     setIsBulkSending(false);
     refetchBookings();
   };
@@ -238,7 +282,7 @@ const AdminDashboard = () => {
   const handleBulkSchedule = async () => {
     if (!activeInterview) return;
     setIsBulkScheduling(true);
-    await scheduleAllCertificates(activeInterview.id, activeInterview.title, activeInterview.interview_date, (activeInterview as any).batch);
+    await scheduleAllCertificates(activeInterview.id, activeInterview.title, activeInterview.interview_date, (activeInterview as any).batch, certUrlProvider);
     setIsBulkScheduling(false);
     refetchBookings();
   };
@@ -246,6 +290,7 @@ const AdminDashboard = () => {
   const handleQuickSend = async (booking: BookingWithEvaluation) => {
     if (!booking.evaluation || !activeInterview) return;
     setSendingCerts(prev => new Set(prev).add(booking.id));
+    const certUrl = await generateAndUploadCertificate(buildCertData(booking)!);
     await generateAndSendCertificate(
       booking.id, booking.student_name, activeInterview.title, activeInterview.interview_date,
       booking.evaluation.award, booking.evaluation.total_score,
@@ -259,6 +304,7 @@ const AdminDashboard = () => {
       },
       true,
       (activeInterview as any).batch,
+      certUrl,
     );
     setSendingCerts(prev => { const n = new Set(prev); n.delete(booking.id); return n; });
     refetchBookings();
@@ -267,6 +313,7 @@ const AdminDashboard = () => {
   const handleQuickSchedule = async (booking: BookingWithEvaluation) => {
     if (!booking.evaluation || !activeInterview) return;
     setSendingCerts(prev => new Set(prev).add(booking.id));
+    const certUrl = await generateAndUploadCertificate(buildCertData(booking)!);
     await generateAndSendCertificate(
       booking.id, booking.student_name, activeInterview.title, activeInterview.interview_date,
       booking.evaluation.award, booking.evaluation.total_score,
@@ -280,6 +327,7 @@ const AdminDashboard = () => {
       },
       false,
       (activeInterview as any).batch,
+      certUrl,
     );
     const { supabase } = await import('@/integrations/supabase/client');
     const now = new Date();
@@ -289,7 +337,7 @@ const AdminDashboard = () => {
     scheduledTime.setHours(19, 0, 0, 0);
     if (istNow >= scheduledTime) scheduledTime.setDate(scheduledTime.getDate() + 1);
     const scheduledUtc = new Date(scheduledTime.getTime() - istOffset);
-    await supabase.from('certifications').update({ is_scheduled: true, scheduled_time: scheduledUtc.toISOString() } as any).eq('booking_id', booking.id);
+    await supabase.from('certifications').update({ is_scheduled: true, scheduled_time: scheduledUtc.toISOString(), certificate_url: certUrl } as any).eq('booking_id', booking.id);
     setSendingCerts(prev => { const n = new Set(prev); n.delete(booking.id); return n; });
     refetchBookings();
   };
@@ -793,33 +841,48 @@ const AdminDashboard = () => {
                         <TableCell className="text-center">
                           {isAbsent ? (
                             <span className="text-muted-foreground text-xs">—</span>
-                          ) : isCertified ? (
-                            <Badge variant="default" className="bg-green-600 text-xs">✓ Sent</Badge>
-                          ) : hasCertUrl ? (
-                            <Badge variant="secondary" className="text-xs">⏰ Scheduled</Badge>
-                          ) : canCertify ? (
-                            <div className="flex items-center justify-center gap-1">
-                              <Button
-                                size="sm" variant="ghost"
-                                className="h-7 w-7 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
-                                disabled={isSending}
-                                onClick={(e) => { e.stopPropagation(); handleQuickSend(booking); }}
-                                title="Send Now"
-                              >
-                                {isSending ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-                              </Button>
-                              <Button
-                                size="sm" variant="ghost"
-                                className="h-7 w-7 p-0 text-amber-600 hover:text-amber-700 hover:bg-amber-50"
-                                disabled={isSending}
-                                onClick={(e) => { e.stopPropagation(); handleQuickSchedule(booking); }}
-                                title="Schedule for 7 PM"
-                              >
-                                <Timer className="h-3.5 w-3.5" />
-                              </Button>
-                            </div>
                           ) : (
-                            <span className="text-muted-foreground text-xs">—</span>
+                            <div className="flex items-center justify-center gap-1">
+                              {isCertified ? (
+                                <Badge variant="default" className="bg-green-600 text-xs">✓ Sent</Badge>
+                              ) : hasCertUrl ? (
+                                <Badge variant="secondary" className="text-xs">⏰ Scheduled</Badge>
+                              ) : canCertify ? (
+                                <>
+                                  <Button
+                                    size="sm" variant="ghost"
+                                    className="h-7 w-7 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
+                                    disabled={isSending}
+                                    onClick={(e) => { e.stopPropagation(); handleQuickSend(booking); }}
+                                    title="Send Now"
+                                  >
+                                    {isSending ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                                  </Button>
+                                  <Button
+                                    size="sm" variant="ghost"
+                                    className="h-7 w-7 p-0 text-amber-600 hover:text-amber-700 hover:bg-amber-50"
+                                    disabled={isSending}
+                                    onClick={(e) => { e.stopPropagation(); handleQuickSchedule(booking); }}
+                                    title="Schedule for 7 PM"
+                                  >
+                                    <Timer className="h-3.5 w-3.5" />
+                                  </Button>
+                                </>
+                              ) : null}
+                              {booking.evaluation && (
+                                <Button
+                                  size="sm" variant="ghost"
+                                  className="h-7 w-7 p-0 text-primary hover:bg-primary/10"
+                                  onClick={(e) => { e.stopPropagation(); handleDownloadCert(booking); }}
+                                  title="Download Certificate PDF"
+                                >
+                                  <Download className="h-3.5 w-3.5" />
+                                </Button>
+                              )}
+                              {!booking.evaluation && !canCertify && !isCertified && !hasCertUrl && (
+                                <span className="text-muted-foreground text-xs">—</span>
+                              )}
+                            </div>
                           )}
                         </TableCell>
                       </TableRow>

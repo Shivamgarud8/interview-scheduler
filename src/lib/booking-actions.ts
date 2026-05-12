@@ -567,6 +567,7 @@ export const generateAndSendCertificate = async (
   },
   sendNow: boolean,
   batch?: string | null,
+  certificateUrl?: string | null,
 ): Promise<boolean> => {
   try {
     const response = await supabase.functions.invoke('generate-certificate', {
@@ -585,6 +586,7 @@ export const generateAndSendCertificate = async (
         send_email: sendNow,
         feedback: evaluation.feedback || null,
         batch: batch || null,
+        certificate_url: certificateUrl || null,
       },
     });
 
@@ -611,11 +613,14 @@ export const generateAndSendCertificate = async (
 
 export const sendCertificate = generateAndSendCertificate;
 
+type CertUrlProvider = (booking: any) => Promise<string | null>;
+
 export const sendAllCertificatesNow = async (
   interviewId: string,
   interviewTitle: string,
   interviewDate: string,
   batch?: string | null,
+  getCertUrl?: CertUrlProvider,
 ): Promise<number> => {
   const { data: bookings } = await supabase
     .from('bookings')
@@ -634,6 +639,8 @@ export const sendAllCertificatesNow = async (
     const cert = Array.isArray(booking.certification) ? booking.certification[0] : booking.certification;
     if (!eval_ || cert?.is_sent) continue;
 
+    const certUrl = getCertUrl ? await getCertUrl(booking) : null;
+
     const success = await generateAndSendCertificate(
       booking.id, booking.student_name, interviewTitle, interviewDate,
       eval_.award, eval_.total_score,
@@ -647,6 +654,7 @@ export const sendAllCertificatesNow = async (
       },
       true,
       batch,
+      certUrl,
     );
     if (success) sent++;
   }
@@ -660,6 +668,7 @@ export const scheduleAllCertificates = async (
   interviewTitle: string,
   interviewDate: string,
   batch?: string | null,
+  getCertUrl?: CertUrlProvider,
 ): Promise<number> => {
   const { data: bookings } = await supabase
     .from('bookings')
@@ -688,6 +697,8 @@ export const scheduleAllCertificates = async (
     const cert = Array.isArray(booking.certification) ? booking.certification[0] : booking.certification;
     if (!eval_ || cert?.is_sent) continue;
 
+    const certUrl = getCertUrl ? await getCertUrl(booking) : null;
+
     const success = await generateAndSendCertificate(
       booking.id, booking.student_name, interviewTitle, interviewDate,
       eval_.award, eval_.total_score,
@@ -701,11 +712,12 @@ export const scheduleAllCertificates = async (
       },
       false,
       batch,
+      certUrl,
     );
     if (success) {
       await supabase
         .from('certifications')
-        .update({ is_scheduled: true, scheduled_time: scheduledUtc.toISOString() } as any)
+        .update({ is_scheduled: true, scheduled_time: scheduledUtc.toISOString(), certificate_url: certUrl || null } as any)
         .eq('booking_id', booking.id);
       scheduled++;
     }
@@ -714,3 +726,4 @@ export const scheduleAllCertificates = async (
   toast({ title: `Results Scheduled ⏰`, description: `${scheduled} result(s) scheduled for 7:00 PM IST.` });
   return scheduled;
 };
+

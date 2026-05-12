@@ -22,6 +22,7 @@ interface CertificateRequest {
   send_email: boolean;
   feedback?: string;
   batch?: string | null;
+  certificate_url?: string | null;
 }
 
 const BATCH_INFO: Record<string, { label: string; from: string; to: string; accent: string; icon: string }> = {
@@ -93,6 +94,14 @@ function buildEmailHtml(data: CertificateRequest, badgeHtml: string): string {
       <div style="background: #f0fdf4; border-left: 4px solid #22c55e; padding: 20px; margin: 20px 0; border-radius: 0 8px 8px 0;">
         <p style="font-weight: bold; color: #166534; margin-top: 0;">Interviewer's Feedback</p>
         <p style="color: #333; white-space: pre-wrap; margin: 0;">${data.feedback}</p>
+      </div>` : ''}
+
+      ${data.certificate_url ? `
+      <div style="text-align:center; margin: 28px 0;">
+        <a href="${data.certificate_url}" target="_blank" style="display:inline-block; background:#1a237e; color:#fff; padding:14px 32px; border-radius:8px; text-decoration:none; font-weight:700; letter-spacing:1px; box-shadow:0 6px 18px rgba(26,35,126,0.3);">
+          ⬇ Download Certificate (PDF)
+        </a>
+        <p style="font-size:11px; color:#64748b; margin-top:10px;">Your themed certificate is ready. Click above to download.</p>
       </div>` : ''}
 
       <p style="color:#333;">We appreciate your time and will update you soon regarding the next steps.</p>
@@ -169,7 +178,7 @@ const handler = async (req: Request): Promise<Response> => {
       .maybeSingle();
 
     const certPayload = {
-      certificate_url: `grade:${grade}`,
+      certificate_url: data.certificate_url || `grade:${grade}`,
       is_sent: data.send_email,
       sent_at: data.send_email ? new Date().toISOString() : null,
     };
