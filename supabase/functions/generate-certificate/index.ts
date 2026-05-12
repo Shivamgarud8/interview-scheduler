@@ -22,6 +22,7 @@ interface CertificateRequest {
   send_email: boolean;
   feedback?: string;
   batch?: string | null;
+  certificate_url?: string | null;
 }
 
 const BATCH_INFO: Record<string, { label: string; from: string; to: string; accent: string; icon: string }> = {
