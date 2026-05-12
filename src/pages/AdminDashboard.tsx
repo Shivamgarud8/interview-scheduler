@@ -24,6 +24,7 @@ import {
   generateAndSendCertificate, sendAllCertificatesNow, scheduleAllCertificates,
   markAsAbsent, calculateAutoArrange, executeRearrangement, manualRearrange
 } from '@/lib/booking-actions';
+import { downloadCertificatePdf, generateAndUploadCertificate, type CertificateData } from '@/lib/certificate-pdf';
 import { toast } from '@/hooks/use-toast';
 import type { InterviewFormData, BookingWithEvaluation, EvaluationFormData, AwardType, BatchType, Slot, SlotChange } from '@/types/database';
 import { AWARD_LABELS, SKILL_LABELS, BATCH_LABELS } from '@/types/database';
