@@ -46,7 +46,7 @@ export interface Interview {
   panels: number;
   total_slots: number;
   is_active: boolean;
-  batch: BatchType | null;
+  batch: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -126,7 +126,7 @@ export interface InterviewFormData {
   slot_duration: number;
   break_duration: number;
   panels: number;
-  batch: BatchType | null;
+  batch: string | null;
 }
 
 export interface BookingFormData {
