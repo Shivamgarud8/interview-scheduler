@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
-  Plus, Download, RefreshCw, Trash2, Calendar, Clock, Users, 
+  Plus, RefreshCw, Trash2, Calendar, Clock, Users, 
   AlertTriangle, Check, Award, Briefcase, Send, Timer, X,
-  UserX, ArrowRightLeft, Wand2, GripVertical, ArrowRight
+  UserX, ArrowRightLeft, Wand2, GripVertical, ArrowRight, Eye
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,7 +25,7 @@ import {
   markAsAbsent, calculateAutoArrange, executeRearrangement, manualRearrange
 } from '@/lib/booking-actions';
 import { viewCertificatePdfInNewTab, generateAndUploadCertificate, type CertificateData } from '@/lib/certificate-pdf';
-import { Eye } from 'lucide-react';
+
 import { toast } from '@/hooks/use-toast';
 import type { InterviewFormData, BookingWithEvaluation, EvaluationFormData, AwardType, BatchType, Slot, SlotChange } from '@/types/database';
 import { AWARD_LABELS, SKILL_LABELS, BATCH_LABELS } from '@/types/database';
