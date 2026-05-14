@@ -75,6 +75,10 @@ const AdminDashboard = () => {
   const [autoArrangeChanges, setAutoArrangeChanges] = useState<SlotChange[]>([]);
   const [isAutoArranging, setIsAutoArranging] = useState(false);
 
+  // Custom batch dialog
+  const [isCustomBatchOpen, setIsCustomBatchOpen] = useState(false);
+  const [customBatchInput, setCustomBatchInput] = useState('');
+
   const [formData, setFormData] = useState<InterviewFormData>({
     title: '',
     interview_date: '',
