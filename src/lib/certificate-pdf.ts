@@ -19,8 +19,6 @@ const THEMES: Record<string, {
   secondary: string;
   accent: string;
   bg: string;
-  pattern: string;
-  icon: string;
   fontTitle: string;
   dark?: boolean;
 }> = {
@@ -28,10 +26,8 @@ const THEMES: Record<string, {
     label: 'Full Stack Development',
     primary: '#0f3d2e',
     secondary: '#16a34a',
-    accent: '#facc15',
+    accent: '#d4af37',
     bg: 'linear-gradient(135deg,#0a1f17 0%,#103a2a 50%,#0a1f17 100%)',
-    pattern: `<text x='30' y='80' fill='%23ffffff' opacity='0.04' font-family='monospace' font-size='14'>&lt;/&gt; const skills = [</text>`,
-    icon: '⌨️',
     fontTitle: "'Playfair Display', Georgia, serif",
     dark: true,
   },
@@ -39,20 +35,16 @@ const THEMES: Record<string, {
     label: 'Master of Computer Applications',
     primary: '#0d3b66',
     secondary: '#1976d2',
-    accent: '#c9a626',
+    accent: '#b8860b',
     bg: 'linear-gradient(135deg,#fdfcfb 0%,#e9eef5 100%)',
-    pattern: '',
-    icon: '🎓',
     fontTitle: "'Playfair Display', Georgia, serif",
   },
   data_science: {
     label: 'Data Science & Analytics',
     primary: '#7c2d12',
     secondary: '#f59e0b',
-    accent: '#fef3c7',
+    accent: '#fcd34d',
     bg: 'linear-gradient(135deg,#1a1108 0%,#3b1e0a 50%,#1a1108 100%)',
-    pattern: '',
-    icon: '📊',
     fontTitle: "'Playfair Display', Georgia, serif",
     dark: true,
   },
@@ -62,8 +54,6 @@ const THEMES: Record<string, {
     secondary: '#a855f7',
     accent: '#fde047',
     bg: 'linear-gradient(135deg,#0f0220 0%,#2d0b4d 50%,#0f0220 100%)',
-    pattern: '',
-    icon: '✨',
     fontTitle: "'Playfair Display', Georgia, serif",
     dark: true,
   },
@@ -71,10 +61,8 @@ const THEMES: Record<string, {
     label: 'Professional Excellence',
     primary: '#1a237e',
     secondary: '#3949ab',
-    accent: '#c9a626',
+    accent: '#b8860b',
     bg: 'linear-gradient(135deg,#fdfcfb 0%,#eaeefc 100%)',
-    pattern: '',
-    icon: '🏆',
     fontTitle: "'Playfair Display', Georgia, serif",
   },
 };
@@ -91,86 +79,117 @@ function makeCertId(bookingId: string): string {
   return `FCT-${bookingId.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
 }
 
+/** Decorative SVG corner ornament — Art Nouveau scrollwork. Rotates per corner. */
+function cornerOrnament(color: string, rotate: number): string {
+  return `<svg width="110" height="110" viewBox="0 0 110 110" xmlns="http://www.w3.org/2000/svg" style="transform:rotate(${rotate}deg);">
+    <g fill="none" stroke="${color}" stroke-width="1.4" stroke-linecap="round">
+      <path d="M5 5 L95 5" stroke-width="2"/>
+      <path d="M5 5 L5 95" stroke-width="2"/>
+      <path d="M12 12 L70 12" opacity="0.55"/>
+      <path d="M12 12 L12 70" opacity="0.55"/>
+      <path d="M5 5 Q40 8 55 28 Q70 48 80 55" opacity="0.75"/>
+      <path d="M5 5 Q8 40 28 55 Q48 70 55 80" opacity="0.75"/>
+      <circle cx="55" cy="28" r="2.2" fill="${color}"/>
+      <circle cx="28" cy="55" r="2.2" fill="${color}"/>
+      <circle cx="80" cy="55" r="1.6" fill="${color}" opacity="0.7"/>
+      <circle cx="55" cy="80" r="1.6" fill="${color}" opacity="0.7"/>
+      <path d="M22 22 Q34 30 38 42" opacity="0.5"/>
+      <path d="M22 22 Q30 34 42 38" opacity="0.5"/>
+    </g>
+  </svg>`;
+}
+
 function buildCertificateHtml(data: CertificateData): { html: string; theme: typeof THEMES[string] } {
   const theme = THEMES[data.batch || 'general'] || THEMES.general;
   const grade = gradeFor(data.totalScore);
   const certId = makeCertId(data.bookingId);
   const dateLabel = new Date(data.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
-  const text = theme.dark ? '#ffffff' : '#1a1a1a';
-  const subtext = theme.dark ? 'rgba(255,255,255,0.78)' : '#374151';
-  const muted = theme.dark ? 'rgba(255,255,255,0.55)' : '#6b7280';
+  const text = theme.dark ? '#f5f5f0' : '#1a1a1a';
+  const subtext = theme.dark ? 'rgba(245,245,240,0.82)' : '#374151';
+  const muted = theme.dark ? 'rgba(245,245,240,0.6)' : '#6b7280';
+  const ringColor = theme.dark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.12)';
 
   const html = `
-  <div id="fct-cert-root" style="width:1123px;height:794px;background:${theme.bg};font-family:'Inter',Arial,sans-serif;color:${text};position:relative;padding:50px;box-sizing:border-box;overflow:hidden;">
-    <!-- Decorative corners -->
-    <div style="position:absolute;top:18px;left:18px;width:120px;height:120px;border-top:3px solid ${theme.accent};border-left:3px solid ${theme.accent};border-radius:6px 0 0 0;"></div>
-    <div style="position:absolute;top:18px;right:18px;width:120px;height:120px;border-top:3px solid ${theme.accent};border-right:3px solid ${theme.accent};border-radius:0 6px 0 0;"></div>
-    <div style="position:absolute;bottom:18px;left:18px;width:120px;height:120px;border-bottom:3px solid ${theme.accent};border-left:3px solid ${theme.accent};border-radius:0 0 0 6px;"></div>
-    <div style="position:absolute;bottom:18px;right:18px;width:120px;height:120px;border-bottom:3px solid ${theme.accent};border-right:3px solid ${theme.accent};border-radius:0 0 6px 0;"></div>
+  <div id="fct-cert-root" style="width:1123px;height:794px;background:${theme.bg};font-family:'Inter','Helvetica Neue',Arial,sans-serif;color:${text};position:relative;padding:60px;box-sizing:border-box;overflow:hidden;">
 
-    <!-- Outer ring -->
-    <div style="position:absolute;inset:35px;border:1px solid ${theme.dark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.08)'};border-radius:8px;pointer-events:none;"></div>
+    <!-- Outer + inner double frame -->
+    <div style="position:absolute;inset:30px;border:2px solid ${theme.accent};border-radius:6px;pointer-events:none;"></div>
+    <div style="position:absolute;inset:40px;border:1px solid ${ringColor};border-radius:4px;pointer-events:none;"></div>
+
+    <!-- Decorative SVG corner ornaments -->
+    <div style="position:absolute;top:46px;left:46px;">${cornerOrnament(theme.accent, 0)}</div>
+    <div style="position:absolute;top:46px;right:46px;">${cornerOrnament(theme.accent, 90)}</div>
+    <div style="position:absolute;bottom:46px;right:46px;">${cornerOrnament(theme.accent, 180)}</div>
+    <div style="position:absolute;bottom:46px;left:46px;">${cornerOrnament(theme.accent, 270)}</div>
 
     <!-- Header -->
-    <div style="text-align:center;margin-top:18px;position:relative;z-index:2;">
-      <div style="font-size:46px;line-height:1;">${theme.icon}</div>
-      <div style="margin-top:8px;font-size:13px;letter-spacing:6px;color:${theme.accent};font-weight:700;text-transform:uppercase;">Fortune Cloud Technologies</div>
-      <div style="margin-top:4px;font-size:11px;letter-spacing:3px;color:${muted};text-transform:uppercase;">${theme.label} Program</div>
+    <div style="text-align:center;margin-top:36px;position:relative;z-index:2;">
+      <div style="display:inline-block;padding:6px 22px;border:1px solid ${theme.accent};border-radius:2px;">
+        <div style="font-size:12px;letter-spacing:8px;color:${theme.accent};font-weight:700;text-transform:uppercase;">Fortune Cloud Technologies</div>
+      </div>
+      <div style="margin-top:10px;font-size:11px;letter-spacing:4px;color:${muted};text-transform:uppercase;">${theme.label}</div>
     </div>
 
     <!-- Title -->
-    <div style="text-align:center;margin-top:28px;position:relative;z-index:2;">
-      <div style="font-family:${theme.fontTitle};font-size:54px;line-height:1.05;font-weight:700;letter-spacing:1px;">Certificate</div>
-      <div style="font-family:${theme.fontTitle};font-size:22px;font-style:italic;color:${theme.accent};margin-top:4px;">of Excellence</div>
+    <div style="text-align:center;margin-top:24px;position:relative;z-index:2;">
+      <div style="font-family:${theme.fontTitle};font-size:58px;line-height:1;font-weight:700;letter-spacing:2px;">Certificate</div>
+      <div style="display:flex;align-items:center;justify-content:center;gap:14px;margin-top:6px;">
+        <div style="height:1px;width:60px;background:${theme.accent};"></div>
+        <div style="font-family:${theme.fontTitle};font-size:20px;font-style:italic;color:${theme.accent};letter-spacing:1px;">of Excellence</div>
+        <div style="height:1px;width:60px;background:${theme.accent};"></div>
+      </div>
     </div>
 
     <!-- Recipient -->
-    <div style="text-align:center;margin-top:28px;position:relative;z-index:2;">
-      <div style="font-size:13px;color:${subtext};letter-spacing:2px;text-transform:uppercase;">This is proudly presented to</div>
-      <div style="font-family:${theme.fontTitle};font-size:48px;font-weight:700;margin-top:10px;color:${text};border-bottom:2px dashed ${theme.accent};display:inline-block;padding:0 30px 8px;">${data.studentName}</div>
+    <div style="text-align:center;margin-top:32px;position:relative;z-index:2;">
+      <div style="font-size:12px;color:${subtext};letter-spacing:3px;text-transform:uppercase;">This is proudly presented to</div>
+      <div style="font-family:${theme.fontTitle};font-size:50px;font-weight:700;margin-top:12px;color:${text};letter-spacing:1px;padding:0 40px 6px;display:inline-block;">${data.studentName}</div>
+      <div style="margin:4px auto 0;height:2px;width:380px;background:linear-gradient(90deg,transparent,${theme.accent},transparent);"></div>
     </div>
 
     <!-- Body -->
-    <div style="text-align:center;margin-top:22px;font-size:15px;color:${subtext};max-width:820px;margin-left:auto;margin-right:auto;line-height:1.6;position:relative;z-index:2;">
+    <div style="text-align:center;margin-top:22px;font-size:15px;color:${subtext};max-width:800px;margin-left:auto;margin-right:auto;line-height:1.65;position:relative;z-index:2;">
       For successfully completing the interview evaluation in
       <strong style="color:${text};"> ${data.courseName} </strong>
-      and demonstrating outstanding performance and professionalism.
+      and demonstrating outstanding performance, professionalism, and dedication.
     </div>
 
-    <!-- Grade badge + score row -->
-    <div style="display:flex;justify-content:center;align-items:center;gap:48px;margin-top:30px;position:relative;z-index:2;">
-      <div style="text-align:center;">
-        <div style="font-size:11px;letter-spacing:2px;color:${muted};text-transform:uppercase;">Total Score</div>
-        <div style="font-family:${theme.fontTitle};font-size:30px;font-weight:700;color:${text};">${data.totalScore} / 25</div>
+    <!-- Score / Grade / Award row -->
+    <div style="display:flex;justify-content:center;align-items:center;gap:60px;margin-top:34px;position:relative;z-index:2;">
+      <div style="text-align:center;min-width:140px;">
+        <div style="font-size:10px;letter-spacing:3px;color:${muted};text-transform:uppercase;">Total Score</div>
+        <div style="font-family:${theme.fontTitle};font-size:30px;font-weight:700;color:${text};margin-top:4px;">${data.totalScore} / 25</div>
       </div>
-      <div style="background:${theme.accent};color:#1a1a1a;padding:14px 34px;border-radius:999px;font-weight:900;font-size:24px;letter-spacing:3px;box-shadow:0 8px 24px rgba(0,0,0,0.25);border:3px solid #fff;">
-        GRADE ${grade}
+      <div style="text-align:center;background:${theme.accent};color:#1a1a1a;padding:14px 38px;border-radius:4px;font-weight:900;font-size:24px;letter-spacing:4px;box-shadow:0 6px 18px rgba(0,0,0,0.25);border:1px solid rgba(0,0,0,0.1);">
+        GRADE&nbsp;${grade}
       </div>
-      <div style="text-align:center;">
-        <div style="font-size:11px;letter-spacing:2px;color:${muted};text-transform:uppercase;">Award</div>
-        <div style="font-family:${theme.fontTitle};font-size:22px;font-weight:700;color:${text};">${data.award.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase())}</div>
+      <div style="text-align:center;min-width:140px;">
+        <div style="font-size:10px;letter-spacing:3px;color:${muted};text-transform:uppercase;">Award</div>
+        <div style="font-family:${theme.fontTitle};font-size:20px;font-weight:700;color:${text};margin-top:4px;">${data.award.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase())}</div>
       </div>
     </div>
 
-    <!-- Footer: signature, id, date -->
-    <div style="position:absolute;left:80px;right:80px;bottom:70px;display:flex;justify-content:space-between;align-items:flex-end;z-index:2;">
+    <!-- Footer: signature, seal, date -->
+    <div style="position:absolute;left:120px;right:120px;bottom:90px;display:flex;justify-content:space-between;align-items:flex-end;z-index:2;">
       <div style="text-align:center;min-width:200px;">
         <div style="font-family:${theme.fontTitle};font-style:italic;font-size:22px;color:${text};">Interview Board</div>
-        <div style="border-top:1px solid ${theme.dark ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.4)'};margin-top:4px;padding-top:6px;font-size:11px;letter-spacing:2px;color:${muted};text-transform:uppercase;">Authorized Signatory</div>
+        <div style="border-top:1px solid ${theme.dark ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.45)'};margin-top:4px;padding-top:6px;font-size:10px;letter-spacing:3px;color:${muted};text-transform:uppercase;">Authorized Signatory</div>
       </div>
       <div style="text-align:center;">
-        <div style="width:64px;height:64px;border-radius:50%;background:${theme.accent};display:inline-flex;align-items:center;justify-content:center;font-size:26px;color:#1a1a1a;font-weight:900;border:3px solid ${theme.dark ? '#fff' : theme.primary};">FCT</div>
-        <div style="margin-top:6px;font-size:10px;letter-spacing:2px;color:${muted};text-transform:uppercase;">Official Seal</div>
+        <div style="width:72px;height:72px;border-radius:50%;background:transparent;border:2px solid ${theme.accent};display:inline-flex;align-items:center;justify-content:center;font-family:${theme.fontTitle};font-size:18px;color:${theme.accent};font-weight:900;letter-spacing:2px;position:relative;">
+          <span>FCT</span>
+        </div>
+        <div style="margin-top:6px;font-size:9px;letter-spacing:3px;color:${muted};text-transform:uppercase;">Official Seal</div>
       </div>
       <div style="text-align:center;min-width:200px;">
         <div style="font-family:${theme.fontTitle};font-size:18px;color:${text};">${dateLabel}</div>
-        <div style="border-top:1px solid ${theme.dark ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.4)'};margin-top:4px;padding-top:6px;font-size:11px;letter-spacing:2px;color:${muted};text-transform:uppercase;">Date of Issue</div>
+        <div style="border-top:1px solid ${theme.dark ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.45)'};margin-top:4px;padding-top:6px;font-size:10px;letter-spacing:3px;color:${muted};text-transform:uppercase;">Date of Issue</div>
       </div>
     </div>
 
     <!-- Certificate ID -->
-    <div style="position:absolute;bottom:32px;left:0;right:0;text-align:center;font-size:10px;letter-spacing:3px;color:${muted};text-transform:uppercase;z-index:2;">
-      Certificate ID: <strong style="color:${theme.accent};">${certId}</strong>
+    <div style="position:absolute;bottom:46px;left:0;right:0;text-align:center;font-size:10px;letter-spacing:4px;color:${muted};text-transform:uppercase;z-index:2;">
+      Certificate ID&nbsp;&middot;&nbsp;<strong style="color:${theme.accent};letter-spacing:2px;">${certId}</strong>
     </div>
   </div>`;
   return { html, theme };
@@ -202,6 +221,15 @@ export async function generateCertificatePdfBlob(data: CertificateData): Promise
   const h = pdf.internal.pageSize.getHeight();
   pdf.addImage(imgData, 'JPEG', 0, 0, w, h);
   return pdf.output('blob');
+}
+
+/** Open the certificate PDF in a new browser tab (view-only — used by admin). */
+export async function viewCertificatePdfInNewTab(data: CertificateData): Promise<void> {
+  const blob = await generateCertificatePdfBlob(data);
+  const url = URL.createObjectURL(blob);
+  window.open(url, '_blank', 'noopener,noreferrer');
+  // Revoke after a delay so the new tab has time to load it.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /** Trigger a browser download of the certificate PDF. */

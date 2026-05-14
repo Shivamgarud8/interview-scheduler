@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { 
   Plus, Download, RefreshCw, Trash2, Calendar, Clock, Users, 
   AlertTriangle, Check, Award, Briefcase, Send, Timer, X,
-  UserX, ArrowRightLeft, Wand2, GripVertical, ArrowRight
+  UserX, ArrowRightLeft, Wand2, GripVertical, ArrowRight, Eye
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,7 +24,8 @@ import {
   generateAndSendCertificate, sendAllCertificatesNow, scheduleAllCertificates,
   markAsAbsent, calculateAutoArrange, executeRearrangement, manualRearrange
 } from '@/lib/booking-actions';
-import { downloadCertificatePdf, generateAndUploadCertificate, type CertificateData } from '@/lib/certificate-pdf';
+import { viewCertificatePdfInNewTab, generateAndUploadCertificate, type CertificateData } from '@/lib/certificate-pdf';
+
 import { toast } from '@/hooks/use-toast';
 import type { InterviewFormData, BookingWithEvaluation, EvaluationFormData, AwardType, BatchType, Slot, SlotChange } from '@/types/database';
 import { AWARD_LABELS, SKILL_LABELS, BATCH_LABELS } from '@/types/database';
@@ -242,17 +243,17 @@ const AdminDashboard = () => {
     };
   };
 
-  const handleDownloadCert = async (booking: BookingWithEvaluation) => {
+  const handleViewCert = async (booking: BookingWithEvaluation) => {
     const data = buildCertData(booking);
     if (!data) {
       toast({ title: 'No evaluation', description: 'Evaluate this candidate first.', variant: 'destructive' });
       return;
     }
     try {
-      await downloadCertificatePdf(data);
+      await viewCertificatePdfInNewTab(data);
     } catch (err) {
       console.error(err);
-      toast({ title: 'Download failed', description: 'Could not generate PDF.', variant: 'destructive' });
+      toast({ title: 'Preview failed', description: 'Could not open certificate.', variant: 'destructive' });
     }
   };
 
@@ -873,10 +874,10 @@ const AdminDashboard = () => {
                                 <Button
                                   size="sm" variant="ghost"
                                   className="h-7 w-7 p-0 text-primary hover:bg-primary/10"
-                                  onClick={(e) => { e.stopPropagation(); handleDownloadCert(booking); }}
-                                  title="Download Certificate PDF"
+                                  onClick={(e) => { e.stopPropagation(); handleViewCert(booking); }}
+                                  title="View Certificate (opens in new tab)"
                                 >
-                                  <Download className="h-3.5 w-3.5" />
+                                  <Eye className="h-3.5 w-3.5" />
                                 </Button>
                               )}
                               {!booking.evaluation && !canCertify && !isCertified && !hasCertUrl && (
