@@ -25,11 +25,11 @@ interface CertificateRequest {
   certificate_url?: string | null;
 }
 
-const BATCH_INFO: Record<string, { label: string; from: string; to: string; accent: string; icon: string }> = {
-  full_stack: { label: 'Full Stack', from: '#1b5e20', to: '#43a047', accent: '#a5d6a7', icon: '⌨️' },
-  mca: { label: 'MCA', from: '#0d47a1', to: '#1976d2', accent: '#90caf9', icon: '☁️' },
-  data_science: { label: 'Data Science', from: '#f57f17', to: '#fbc02d', accent: '#fff59d', icon: '📊' },
-  startup_classic: { label: 'Startup Classic', from: '#4a148c', to: '#7b1fa2', accent: '#e1bee7', icon: '✨' },
+const BATCH_INFO: Record<string, { label: string; from: string; to: string; accent: string }> = {
+  full_stack: { label: 'Full Stack', from: '#1b5e20', to: '#43a047', accent: '#a5d6a7' },
+  mca: { label: 'MCA', from: '#0d47a1', to: '#1976d2', accent: '#90caf9' },
+  data_science: { label: 'Data Science', from: '#f57f17', to: '#fbc02d', accent: '#fff59d' },
+  startup_classic: { label: 'Startup Classic', from: '#4a148c', to: '#7b1fa2', accent: '#e1bee7' },
 };
 
 function gradeFor(score: number): string {
@@ -41,18 +41,17 @@ function gradeFor(score: number): string {
 }
 
 function buildBadgeHtml(name: string, batchKey: string | null | undefined, grade: string): string {
-  const b = (batchKey && BATCH_INFO[batchKey]) || { label: 'General', from: '#1a237e', to: '#3949ab', accent: '#c5cae9', icon: '🏆' };
+  const b = (batchKey && BATCH_INFO[batchKey]) || { label: 'General', from: '#1a237e', to: '#3949ab', accent: '#c5cae9' };
   return `
-  <div style="margin: 24px auto; max-width: 460px; background: linear-gradient(135deg, ${b.from}, ${b.to}); border-radius: 16px; padding: 28px 24px; color: #fff; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.2); border: 2px solid #c9a626; position: relative; overflow: hidden;">
+  <div style="margin: 24px auto; max-width: 460px; background: linear-gradient(135deg, ${b.from}, ${b.to}); border-radius: 12px; padding: 30px 24px; color: #fff; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.2); border: 1px solid #c9a626; position: relative; overflow: hidden;">
     <div style="position:absolute; top:-30px; right:-30px; width:120px; height:120px; border-radius:50%; background: rgba(255,255,255,0.08);"></div>
     <div style="position:absolute; bottom:-40px; left:-30px; width:140px; height:140px; border-radius:50%; background: rgba(255,255,255,0.05);"></div>
     <div style="position: relative; z-index: 1;">
-      <div style="font-size: 30px; margin-bottom: 6px;">${b.icon}</div>
-      <div style="font-size: 13px; letter-spacing: 2px; color: #c9a626; font-weight: bold; text-transform: uppercase;">Fortune Cloud Technologies</div>
+      <div style="font-size: 12px; letter-spacing: 4px; color: #c9a626; font-weight: bold; text-transform: uppercase;">Fortune Cloud Technologies</div>
       <div style="height: 1px; background: rgba(255,255,255,0.3); margin: 14px auto; width: 60%;"></div>
-      <div style="font-size: 24px; font-weight: bold; margin: 8px 0; font-family: 'Georgia', serif;">${name}</div>
-      <div style="font-size: 13px; color: ${b.accent}; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 18px;">${b.label} Batch</div>
-      <div style="display: inline-block; background: #c9a626; color: #1a1f47; padding: 10px 24px; border-radius: 999px; font-size: 22px; font-weight: 900; letter-spacing: 2px; box-shadow: 0 4px 12px rgba(0,0,0,0.25); border: 2px solid #fff;">
+      <div style="font-size: 24px; font-weight: bold; margin: 8px 0; font-family: Georgia, serif;">${name}</div>
+      <div style="font-size: 12px; color: ${b.accent}; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 18px;">${b.label} Batch</div>
+      <div style="display: inline-block; background: #c9a626; color: #1a1f47; padding: 10px 26px; border-radius: 4px; font-size: 22px; font-weight: 900; letter-spacing: 3px; box-shadow: 0 4px 12px rgba(0,0,0,0.25); border: 1px solid rgba(0,0,0,0.1);">
         GRADE ${grade}
       </div>
     </div>
@@ -64,49 +63,48 @@ function buildEmailHtml(data: CertificateRequest, badgeHtml: string): string {
   return `<!DOCTYPE html>
 <html><head><meta charset="utf-8"></head>
 <body style="font-family: 'Segoe UI', Arial, sans-serif; margin: 0; padding: 0; background-color: #f4f4f5;">
-  <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
-    <div style="background: #1a237e; padding: 30px; border-radius: 12px 12px 0 0; text-align: center; border-bottom: 3px solid #c9a626;">
-      <div style="font-size: 38px;">🏆</div>
-      <h1 style="color: #ffffff; margin: 8px 0 4px; font-size: 24px;">Certificate of Excellence</h1>
-      <p style="color: #c9a626; margin: 0; font-size: 13px; letter-spacing: 1px;">Fortune Cloud Technologies</p>
+  <div style="max-width: 620px; margin: 0 auto; padding: 24px;">
+    <div style="background: #1a237e; padding: 36px 30px; border-radius: 12px 12px 0 0; text-align: center; border-bottom: 3px solid #c9a626;">
+      <h1 style="color: #ffffff; margin: 0; font-size: 26px; font-family: Georgia, serif; letter-spacing: 1px;">Certificate of Excellence</h1>
+      <p style="color: #c9a626; margin: 6px 0 0; font-size: 12px; letter-spacing: 3px; text-transform: uppercase;">Fortune Cloud Technologies</p>
     </div>
-    <div style="background: #fff; padding: 30px; border-radius: 0 0 12px 12px; border: 1px solid #e5e7eb;">
-      <p style="color:#1a237e;">Dear <strong>${data.student_name}</strong>,</p>
-      <p style="color:#333;">Thank you for attending the interview for <strong>${data.interview_title}</strong>.</p>
+    <div style="background: #fff; padding: 32px 30px; border-radius: 0 0 12px 12px; border: 1px solid #e5e7eb;">
+      <p style="color:#1a237e; font-size: 16px; margin-top: 0;">Dear <strong>${data.student_name}</strong>,</p>
+      <p style="color:#333; line-height: 1.6;">Congratulations! We are delighted to recognise your participation and performance in the interview evaluation for <strong>${data.interview_title}</strong>. Your dedication and effort have not gone unnoticed.</p>
 
       ${badgeHtml}
 
-      <div style="background: #f8fafc; border-left: 4px solid #1a237e; padding: 20px; margin: 20px 0; border-radius: 0 8px 8px 0;">
+      <div style="background: #f8fafc; border-left: 4px solid #1a237e; padding: 20px; margin: 22px 0; border-radius: 0 8px 8px 0;">
         <p style="font-weight: bold; color: #1a237e; margin-top: 0;">Your Evaluation (0–5 scale)</p>
-        <p style="margin: 6px 0; color:#333;">• Communication Skills: <strong>${data.communication_skills}</strong></p>
-        <p style="margin: 6px 0; color:#333;">• Technical / Job Knowledge: <strong>${data.technical_knowledge}</strong></p>
-        <p style="margin: 6px 0; color:#333;">• Problem-Solving Ability: <strong>${data.problem_solving}</strong></p>
-        <p style="margin: 6px 0; color:#333;">• Positive Attitude & Professional Behavior: <strong>${data.attitude_behavior}</strong></p>
-        <p style="margin: 6px 0; color:#333;">• Confidence & Body Language: <strong>${data.confidence_body_language}</strong></p>
+        <p style="margin: 6px 0; color:#333;">Communication Skills: <strong>${data.communication_skills}</strong></p>
+        <p style="margin: 6px 0; color:#333;">Technical / Job Knowledge: <strong>${data.technical_knowledge}</strong></p>
+        <p style="margin: 6px 0; color:#333;">Problem-Solving Ability: <strong>${data.problem_solving}</strong></p>
+        <p style="margin: 6px 0; color:#333;">Positive Attitude &amp; Professional Behavior: <strong>${data.attitude_behavior}</strong></p>
+        <p style="margin: 6px 0; color:#333;">Confidence &amp; Body Language: <strong>${data.confidence_body_language}</strong></p>
       </div>
 
-      <div style="background: #fffde7; border-left: 4px solid #c9a626; padding: 20px; margin: 20px 0; border-radius: 0 8px 8px 0;">
+      <div style="background: #fffde7; border-left: 4px solid #c9a626; padding: 20px; margin: 22px 0; border-radius: 0 8px 8px 0;">
         <p style="margin: 6px 0; color:#1a237e;"><strong>Award:</strong> ${awardLabel}</p>
         <p style="margin: 6px 0; color:#1a237e;"><strong>Total Score:</strong> ${data.total_score} / 25</p>
       </div>
 
       ${data.feedback ? `
-      <div style="background: #f0fdf4; border-left: 4px solid #22c55e; padding: 20px; margin: 20px 0; border-radius: 0 8px 8px 0;">
+      <div style="background: #f0fdf4; border-left: 4px solid #22c55e; padding: 20px; margin: 22px 0; border-radius: 0 8px 8px 0;">
         <p style="font-weight: bold; color: #166534; margin-top: 0;">Interviewer's Feedback</p>
-        <p style="color: #333; white-space: pre-wrap; margin: 0;">${data.feedback}</p>
+        <p style="color: #333; white-space: pre-wrap; margin: 0; line-height: 1.6;">${data.feedback}</p>
       </div>` : ''}
 
       ${data.certificate_url ? `
-      <div style="text-align:center; margin: 28px 0;">
-        <a href="${data.certificate_url}" target="_blank" style="display:inline-block; background:#1a237e; color:#fff; padding:14px 32px; border-radius:8px; text-decoration:none; font-weight:700; letter-spacing:1px; box-shadow:0 6px 18px rgba(26,35,126,0.3);">
-          ⬇ Download Certificate (PDF)
+      <div style="text-align:center; margin: 30px 0 18px;">
+        <a href="${data.certificate_url}" target="_blank" style="display:inline-block; background:#1a237e; color:#fff; padding:14px 36px; border-radius:6px; text-decoration:none; font-weight:700; letter-spacing:2px; text-transform:uppercase; font-size:13px; box-shadow:0 6px 18px rgba(26,35,126,0.3);">
+          View Your Certificate
         </a>
-        <p style="font-size:11px; color:#64748b; margin-top:10px;">Your themed certificate is ready. Click above to download.</p>
+        <p style="font-size:11px; color:#64748b; margin-top:12px;">Your personalised certificate is ready. Click above to view it.</p>
       </div>` : ''}
 
-      <p style="color:#333;">We appreciate your time and will update you soon regarding the next steps.</p>
-      <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 25px 0;">
-      <p style="color: #64748b;">Best regards,<br><strong>Fortune Cloud Technologies</strong></p>
+      <p style="color:#333; line-height: 1.6;">We sincerely appreciate the time and effort you invested in this evaluation. We will be in touch soon with the next steps. Wishing you continued success in your journey.</p>
+      <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;">
+      <p style="color: #64748b; margin: 0;">Warm regards,<br><strong style="color:#1a237e;">Fortune Cloud Technologies</strong></p>
     </div>
   </div>
 </body></html>`;
