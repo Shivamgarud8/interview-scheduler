@@ -32,7 +32,7 @@ const THEMES: Record<string, {
     dark: true,
   },
   mca: {
-    label: 'Master of Computer Applications',
+    label: 'MCA (AWS Devops)',
     primary: '#0d3b66',
     secondary: '#1976d2',
     accent: '#b8860b',
