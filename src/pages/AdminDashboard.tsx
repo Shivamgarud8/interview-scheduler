@@ -492,9 +492,28 @@ const AdminDashboard = () => {
                         {BATCH_LABELS[b]}
                       </Button>
                     ))}
+                    <Button
+                      type="button"
+                      variant={formData.batch && !(formData.batch in BATCH_LABELS) ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => {
+                        setCustomBatchInput(
+                          formData.batch && !(formData.batch in BATCH_LABELS) ? formData.batch : ''
+                        );
+                        setIsCustomBatchOpen(true);
+                      }}
+                      className={cn(
+                        'justify-center col-span-2',
+                        formData.batch && !(formData.batch in BATCH_LABELS) && 'ring-2 ring-primary'
+                      )}
+                    >
+                      {formData.batch && !(formData.batch in BATCH_LABELS)
+                        ? `Custom: ${formData.batch}`
+                        : 'Custom…'}
+                    </Button>
                   </div>
                   {!formData.batch && (
-                    <p className="text-xs text-muted-foreground">Select one batch to apply the matching result badge theme.</p>
+                    <p className="text-xs text-muted-foreground">Select a batch (or use Custom) to apply the result badge theme.</p>
                   )}
                 </div>
                 <div className="space-y-2">
