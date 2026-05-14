@@ -40,7 +40,7 @@ const THEMES: Record<string, {
     fontTitle: "'Playfair Display', Georgia, serif",
   },
   data_science: {
-    label: 'Data Science & Analytics',
+    label: 'Data Science & Data Analytics',
     primary: '#7c2d12',
     secondary: '#f59e0b',
     accent: '#fcd34d',
