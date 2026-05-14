@@ -108,7 +108,10 @@ function cornerOrnament(color: string, rotate: number): string {
 }
 
 function buildCertificateHtml(data: CertificateData): { html: string; theme: typeof THEMES[string] } {
-  const theme = THEMES[data.batch || 'general'] || THEMES.general;
+  const baseTheme = (data.batch && THEMES[data.batch]) || THEMES.general;
+  const theme = data.batch && !THEMES[data.batch]
+    ? { ...baseTheme, label: data.batch }
+    : baseTheme;
   const grade = gradeFor(data.totalScore);
   const certId = makeCertId(data.bookingId);
   const dateLabel = new Date(data.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
