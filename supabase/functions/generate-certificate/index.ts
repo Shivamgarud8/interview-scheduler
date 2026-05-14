@@ -42,7 +42,7 @@ function gradeFor(score: number): string {
 }
 
 function buildBadgeHtml(name: string, batchKey: string | null | undefined, grade: string): string {
-  const b = (batchKey && BATCH_INFO[batchKey]) || { label: 'General', from: '#1a237e', to: '#3949ab', accent: '#c5cae9' };
+  const b = (batchKey && BATCH_INFO[batchKey]) || { label: batchKey || 'General', from: '#1a237e', to: '#3949ab', accent: '#c5cae9' };
   return `
   <div style="margin: 24px auto; max-width: 460px; background: linear-gradient(135deg, ${b.from}, ${b.to}); border-radius: 12px; padding: 30px 24px; color: #fff; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.2); border: 1px solid #c9a626; position: relative; overflow: hidden;">
     <div style="position:absolute; top:-30px; right:-30px; width:120px; height:120px; border-radius:50%; background: rgba(255,255,255,0.08);"></div>
