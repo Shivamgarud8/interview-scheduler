@@ -75,6 +75,10 @@ const AdminDashboard = () => {
   const [autoArrangeChanges, setAutoArrangeChanges] = useState<SlotChange[]>([]);
   const [isAutoArranging, setIsAutoArranging] = useState(false);
 
+  // Custom batch dialog
+  const [isCustomBatchOpen, setIsCustomBatchOpen] = useState(false);
+  const [customBatchInput, setCustomBatchInput] = useState('');
+
   const [formData, setFormData] = useState<InterviewFormData>({
     title: '',
     interview_date: '',
@@ -492,9 +496,28 @@ const AdminDashboard = () => {
                         {BATCH_LABELS[b]}
                       </Button>
                     ))}
+                    <Button
+                      type="button"
+                      variant={formData.batch && !(formData.batch in BATCH_LABELS) ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => {
+                        setCustomBatchInput(
+                          formData.batch && !(formData.batch in BATCH_LABELS) ? formData.batch : ''
+                        );
+                        setIsCustomBatchOpen(true);
+                      }}
+                      className={cn(
+                        'justify-center col-span-2',
+                        formData.batch && !(formData.batch in BATCH_LABELS) && 'ring-2 ring-primary'
+                      )}
+                    >
+                      {formData.batch && !(formData.batch in BATCH_LABELS)
+                        ? `Custom: ${formData.batch}`
+                        : 'Custom…'}
+                    </Button>
                   </div>
                   {!formData.batch && (
-                    <p className="text-xs text-muted-foreground">Select one batch to apply the matching result badge theme.</p>
+                    <p className="text-xs text-muted-foreground">Select a batch (or use Custom) to apply the result badge theme.</p>
                   )}
                 </div>
                 <div className="space-y-2">
@@ -1124,6 +1147,48 @@ const AdminDashboard = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Custom Batch Dialog */}
+      <Dialog open={isCustomBatchOpen} onOpenChange={setIsCustomBatchOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Custom Batch Name</DialogTitle>
+            <DialogDescription>Enter a custom batch name to use for this interview's certificates and emails.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <Label htmlFor="custom_batch">Batch Name</Label>
+            <Input
+              id="custom_batch"
+              autoFocus
+              placeholder="e.g., Cloud Engineering 2026"
+              value={customBatchInput}
+              onChange={(e) => setCustomBatchInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && customBatchInput.trim()) {
+                  setFormData(prev => ({ ...prev, batch: customBatchInput.trim() }));
+                  setIsCustomBatchOpen(false);
+                }
+              }}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsCustomBatchOpen(false)}>Cancel</Button>
+            <Button
+              onClick={() => {
+                const v = customBatchInput.trim();
+                if (!v) {
+                  toast({ title: 'Batch Name Required', description: 'Please enter a batch name.', variant: 'destructive' });
+                  return;
+                }
+                setFormData(prev => ({ ...prev, batch: v }));
+                setIsCustomBatchOpen(false);
+              }}
+            >
+              Save Batch
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

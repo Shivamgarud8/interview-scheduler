@@ -32,7 +32,7 @@ const THEMES: Record<string, {
     dark: true,
   },
   mca: {
-    label: 'Master of Computer Applications',
+    label: 'MCA (AWS Devops)',
     primary: '#0d3b66',
     secondary: '#1976d2',
     accent: '#b8860b',
@@ -40,7 +40,7 @@ const THEMES: Record<string, {
     fontTitle: "'Playfair Display', Georgia, serif",
   },
   data_science: {
-    label: 'Data Science & Analytics',
+    label: 'Data Science & Data Analytics',
     primary: '#7c2d12',
     secondary: '#f59e0b',
     accent: '#fcd34d',
@@ -48,12 +48,20 @@ const THEMES: Record<string, {
     fontTitle: "'Playfair Display', Georgia, serif",
     dark: true,
   },
-  startup_classic: {
-    label: 'Startup Classic',
-    primary: '#3b0764',
-    secondary: '#a855f7',
-    accent: '#fde047',
-    bg: 'linear-gradient(135deg,#0f0220 0%,#2d0b4d 50%,#0f0220 100%)',
+  software_testing: {
+    label: 'Software Testing',
+    primary: '#1e3a5f',
+    secondary: '#0ea5e9',
+    accent: '#fbbf24',
+    bg: 'linear-gradient(135deg,#fdfcfb 0%,#e6f1fa 100%)',
+    fontTitle: "'Playfair Display', Georgia, serif",
+  },
+  cyber_security: {
+    label: 'Cyber Security',
+    primary: '#0a0a23',
+    secondary: '#22c55e',
+    accent: '#34d399',
+    bg: 'linear-gradient(135deg,#03040a 0%,#0a1024 50%,#03040a 100%)',
     fontTitle: "'Playfair Display', Georgia, serif",
     dark: true,
   },
@@ -100,7 +108,10 @@ function cornerOrnament(color: string, rotate: number): string {
 }
 
 function buildCertificateHtml(data: CertificateData): { html: string; theme: typeof THEMES[string] } {
-  const theme = THEMES[data.batch || 'general'] || THEMES.general;
+  const baseTheme = (data.batch && THEMES[data.batch]) || THEMES.general;
+  const theme = data.batch && !THEMES[data.batch]
+    ? { ...baseTheme, label: data.batch }
+    : baseTheme;
   const grade = gradeFor(data.totalScore);
   const certId = makeCertId(data.bookingId);
   const dateLabel = new Date(data.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
