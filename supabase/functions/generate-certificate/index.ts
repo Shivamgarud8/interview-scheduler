@@ -26,10 +26,11 @@ interface CertificateRequest {
 }
 
 const BATCH_INFO: Record<string, { label: string; from: string; to: string; accent: string }> = {
+  data_science: { label: 'Data Science & Data Analytics', from: '#f57f17', to: '#fbc02d', accent: '#fff59d' },
   full_stack: { label: 'Full Stack', from: '#1b5e20', to: '#43a047', accent: '#a5d6a7' },
-  mca: { label: 'MCA', from: '#0d47a1', to: '#1976d2', accent: '#90caf9' },
-  data_science: { label: 'Data Science', from: '#f57f17', to: '#fbc02d', accent: '#fff59d' },
-  startup_classic: { label: 'Startup Classic', from: '#4a148c', to: '#7b1fa2', accent: '#e1bee7' },
+  software_testing: { label: 'Software Testing', from: '#0d3b66', to: '#0ea5e9', accent: '#bae6fd' },
+  mca: { label: 'MCA (AWS Devops)', from: '#0d47a1', to: '#1976d2', accent: '#90caf9' },
+  cyber_security: { label: 'Cyber Security', from: '#052e16', to: '#16a34a', accent: '#86efac' },
 };
 
 function gradeFor(score: number): string {
