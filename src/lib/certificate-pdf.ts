@@ -182,9 +182,9 @@ function buildCertificateHtml(data: CertificateData): { html: string; theme: typ
 
     <!-- Footer: signature, seal, date -->
     <div style="position:absolute;left:120px;right:120px;bottom:90px;display:flex;justify-content:space-between;align-items:flex-end;z-index:2;">
-      <div style="text-align:center;min-width:200px;">
-        <div style="font-family:${theme.fontTitle};font-style:italic;font-size:22px;color:${text};">Interview Board</div>
-        <div style="border-top:1px solid ${theme.dark ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.45)'};margin-top:4px;padding-top:6px;font-size:10px;letter-spacing:3px;color:${muted};text-transform:uppercase;">Authorized Signatory</div>
+      <div style="text-align:center;min-width:220px;">
+        <div style="font-family:${theme.fontTitle};font-style:italic;font-size:22px;color:${text};">${data.batch === 'mca' ? 'Trupti Mane' : 'Interview Board'}</div>
+        <div style="border-top:1px solid ${theme.dark ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.45)'};margin-top:4px;padding-top:6px;font-size:10px;letter-spacing:3px;color:${muted};text-transform:uppercase;">${data.batch === 'mca' ? 'Sr. DevOps &amp; Cloud Trainer' : 'Authorized Signatory'}</div>
       </div>
       <div style="text-align:center;">
         <div style="width:72px;height:72px;border-radius:50%;background:transparent;border:2px solid ${theme.accent};display:inline-flex;align-items:center;justify-content:center;font-family:${theme.fontTitle};font-size:18px;color:${theme.accent};font-weight:900;letter-spacing:2px;position:relative;">
